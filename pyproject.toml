@@ -18,7 +18,7 @@ dependencies = [
 dev = ["pytest==9.0.3", "ruff==0.14.2"]
 
 [build-system]
-requires = ["hatchling==1.27.0", "hatch-vcs==0.5.0"]
+requires = ["hatchling==1.33.0", "hatch-vcs==0.5.0"]
 build-backend = "hatchling.build"
 
 # The version is the release tag (semantic-release tags v${version}); a commit after a
