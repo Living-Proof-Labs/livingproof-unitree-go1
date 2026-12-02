@@ -168,8 +168,8 @@ source = { git = "https://github.com/Living-Proof-Labs/robot-capability-specs?su
 
 [[package]]
 name = "livingproof-sim-mujoco"
-version = "3.9.31"
-source = { git = "https://github.com/Living-Proof-Labs/livingproof-sim-mujoco.git?tag=v3.9.31#2cbdbd8df99d066ff8663c9390507bb7b8116563" }
+version = "3.9.32"
+source = { git = "https://github.com/Living-Proof-Labs/livingproof-sim-mujoco.git?tag=v3.9.32#07d594b82dc8256cfe412fecfbaf1d5fd573de4e" }
 dependencies = [
     { name = "jsonschema" },
     { name = "livingproof-common" },
@@ -211,7 +211,7 @@ dev = [
 requires-dist = [
     { name = "imageio", extras = ["ffmpeg"], specifier = "==2.38.2" },
     { name = "jsonschema", specifier = "==4.26.0" },
-    { name = "livingproof-sim-mujoco", extras = ["media"], git = "https://github.com/Living-Proof-Labs/livingproof-sim-mujoco.git?tag=v3.9.31" },
+    { name = "livingproof-sim-mujoco", extras = ["media"], git = "https://github.com/Living-Proof-Labs/livingproof-sim-mujoco.git?tag=v3.9.32" },
     { name = "mujoco", specifier = "==3.17.0" },
     { name = "numpy", marker = "python_full_version < '3.12'", specifier = "==2.4.6" },
     { name = "numpy", marker = "python_full_version >= '3.12'", specifier = "==2.5.4" },
