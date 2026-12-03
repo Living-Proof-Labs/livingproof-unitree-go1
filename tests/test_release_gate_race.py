@@ -340,7 +340,11 @@ def test_go1_release_assets_are_sealed_before_the_shared_split_handoff():
     package, assembly = jobs["package"], jobs["assemble"]
     assert "contents: read" in package and "contents: write" not in package
     assert package.index("id: seal") < package.index("tools/check_python_distributions.sh")
-    assert package.index("tools/check_python_distributions.sh") < package.index("sha256sum --check")
+    assert package.index("tools/check_python_distributions.sh") < package.index(
+        "Verify exact sealed release set before transfer"
+    )
+    assert "run: *verify_go1_release_assets" in assembly
+    assert "dist/*.whl" not in assembly and "dist/*.tar.gz" not in assembly
     assert "actions/checkout@" not in assembly
     assert "publish-draft-release@" in assembly and "asset-policy: strict" in assembly
     conditions = _if_expr(assembly)
