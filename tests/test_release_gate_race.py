@@ -307,7 +307,9 @@ def test_release_job_boundary_mutations_are_rejected(mutation):
         text = text.replace("  release:\n", "  release:\n    steps: []\n", 1)
     elif mutation == "delivery-write":
         text = text.replace(
-            "      contents: read\n      pages: write", "      contents: write\n      pages: write", 1
+            "      contents: read\n      pages: write",
+            "      contents: write\n      pages: write",
+            1,
         )
     elif mutation == "ungated":
         text = text.replace(
