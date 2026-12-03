@@ -19,7 +19,7 @@ Living Proof Labs does not train or tune controllers. A robot is validated only 
 | `pins.json` | Upstream model, policy and schema files by repository, commit and sha256, including the robot-manifest schema at v2.3.0. Nothing is vendored. No world and no scenario file |
 | `runner.json` | Runner settings that are not part of a specification, all marked `chosen`: the sample rate and the stand length. Trials start at the exact nominal pose. There is no seed and no noise |
 | `src/lpl_go1/` | Scene (the Playground model only), profiles and the Playground reference loop. This package does not record a scenario |
-| `pyproject.toml` | Pins livingproof-sim-mujoco v2.0.3 (`292589ad15582c26cff2bffcc851e3abaf4ea708`) as the library the adapter imports. That tag is not a verification-run pin |
+| `pyproject.toml` | Declares the released MuJoCo adapter library and its media extra. `uv.lock` records the exact registry build, separate from verification-run pins |
 | `.github/workflows/test.yml` | Runs ruff and the full test suite on pull requests and on main, on ubuntu-24.04 and ubuntu-24.04-arm |
 
 **One configuration.** Unitree publishes no Go1 locomotion policy. unitree_rl_gym (276801e) ships G1, H1 and H1-2 policies only; unitree_rl_lab and unitree_rl_mjlab ship G1 only; unitree_mujoco ships none; unitree_guide is a model-based ROS controller, not a policy artifact. So `stock` is not offered, and asking for it raises `Unsupported` (`configuration_offered`). The only configuration is `playground`.
@@ -31,7 +31,7 @@ Living Proof Labs does not train or tune controllers. A robot is validated only 
 
 `task reference` replays that upstream loop verbatim and compares every policy tick with our runner. The test suite keeps a 100-tick bit-exact regression.
 
-**Runner library.** livingproof-sim-mujoco v2.0.3, a git dependency pinned by tag in `pyproject.toml` and `uv.lock`. `Go1.initial_state(model, data, ctrl, spawn, *, start_offset=None)` places the exact nominal pose at a place the caller has added to the model. There is no seed and no noise. Its policy loop observes the current state (mj_step1, act, mj_step2) and has a configurable first tick.
+**Runner library.** `livingproof-sim-mujoco[media]` comes from PyPI. The manifest sets the compatibility floor and `uv.lock` records the exact installed version and its hashes. `Go1.initial_state(model, data, ctrl, spawn, *, start_offset=None)` places the exact nominal pose at a place the caller has added to the model. There is no seed and no noise. Its policy loop observes the current state (mj_step1, act, mj_step2) and has a configurable first tick.
 
 **Scene.** The scene is Playground's `scene_mjx_feetonly_flat_terrain.xml`, with its solver and feet-only collisions unchanged. The adapter does not add a world.
 
