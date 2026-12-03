@@ -60,7 +60,9 @@ def test_test_workflow_runs_on_pull_request():
     assert "uses: Living-Proof-Labs/capability-verifier/" not in body
     assert not (ROOT / ".github/workflows/verify.yml").exists()
     assert sorted(p.name for p in (ROOT / ".github/workflows").iterdir()) == [
+        "dispatch-pypi.yml",
         "docs.yml",
+        "publish-pypi.yml",
         "release.yml",
         "test.yml",
     ]

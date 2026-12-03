@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Queue Go1 PyPI publication
+run-name: >-
+  PyPI relay ${{ github.event.workflow_run.head_sha }}
+  (Release ${{ github.event.workflow_run.id }}:${{ github.event.workflow_run.run_attempt }})
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+    branches: [main]
+permissions: {}
+jobs:
+  identify:
+    if: >-
+      github.repository == 'Living-Proof-Labs/livingproof-unitree-go1' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event.action == 'completed' &&
+      github.event.workflow_run.path == '.github/workflows/release.yml' &&
+      github.event.workflow_run.event == 'workflow_run' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_repository.id == github.event.repository.id &&
+      contains(fromJSON('["success","failure"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      tag: ${{ steps.proof.outputs.tag }}
+      source-sha: ${{ steps.proof.outputs.source-sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Authenticate the original Test and Release attempts
+        id: proof
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/split-pypi-proof@66bdb686e0103c3357a579f2e002b17853cf8a87 # v9.18.0
+        with:
+          mode: discover
+          distribution: livingproof-unitree-go1
+  queue:
+    needs: identify
+    if: needs.identify.outputs.tag != '' && needs.identify.outputs.source-sha == github.event.workflow_run.head_sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    concurrency:
+      group: go1-queue-pypi-${{ needs.identify.outputs.tag }}
+      cancel-in-progress: false
+    steps:
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi@8fcc5d80015e27a71d4ee29740a8efc5fcddb09b # v9.17.0
+        with:
+          source-event: split-release
+          source-sha: ${{ needs.identify.outputs.source-sha }}
+          tag: ${{ needs.identify.outputs.tag }}

@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Test each original Go1 archive in a fresh environment, without rebuilding release assets.
+set -euo pipefail
+source=$(realpath "$1")
+dist=$(realpath "$2")
+version=$3
+if [[ ! $version =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ || $version == 0.0.0 ]]; then
+  echo "Expected an exact stable Go1 release version, got '$version'." >&2
+  exit 1
+fi
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+export MUJOCO_GL=osmesa PYOPENGL_PLATFORM=osmesa
+unset PYTHONPATH
+# Release and receiver jobs normally fetch in a fresh root; a prepared checkout
+# can seed the same cache locally. The installed command re-verifies every pin.
+if [[ -d "$source/.cache" ]]; then
+  mkdir "$work/data"
+  cp -a "$source/.cache" "$work/data/"
+fi
+python - "$source/uv.lock" <<'PY'
+from pathlib import Path
+import sys
+import tomllib
+
+lock = tomllib.loads(Path(sys.argv[1]).read_bytes().decode())
+for package in lock["package"]:
+    if package["name"] != "livingproof-unitree-go1":
+        if package["source"] != {"registry": "https://pypi.org/simple"}:
+            raise SystemExit("Expected canonical PyPI dependency: " + package["name"])
+PY
+for filename in "livingproof_unitree_go1-$version-py3-none-any.whl" "livingproof_unitree_go1-$version.tar.gz"; do
+  test -f "$dist/$filename"
+  environment="$work/${filename##*.}-env"
+  UV_PROJECT_ENVIRONMENT="$environment" uv --no-config --directory "$source" sync \
+    --locked --no-dev --no-install-project --default-index https://pypi.org/simple
+  uv --no-config pip install --no-deps --python "$environment/bin/python" "$dist/$filename"
+  uv --no-config pip check --python "$environment/bin/python"
+  (
+    cd "$work"
+    export LIVINGPROOF_GO1_DATA_ROOT="$work/data"
+    "$environment/bin/python" - "$source" "$version" <<'PY'
+from importlib.metadata import distribution
+from pathlib import Path
+import sys
+
+import lpl_go1
+from lpl_go1 import BUNDLED_DATA
+
+source, expected = Path(sys.argv[1]), sys.argv[2]
+dist = distribution("livingproof-unitree-go1")
+assert dist.version == expected, dist.version
+assert not any("@" in requirement.partition(";")[0] for requirement in dist.requires or ())
+assert Path(lpl_go1.__file__).resolve().is_relative_to(sys.prefix)
+assert lpl_go1.ROOT != source
+for name in ("configurations/playground.json", "manifest.json", "pins.json", "robot.json", "runner.json"):
+    assert (BUNDLED_DATA / name).read_bytes() == (source / name).read_bytes(), name
+PY
+    "$environment/bin/python" -m lpl_go1.prepare
+    "$environment/bin/python" -m lpl_go1.playground_reference --out "$work/reference-${filename##*.}.json"
+  )
+done

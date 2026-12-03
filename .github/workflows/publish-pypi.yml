@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Publish verified Go1 distributions to PyPI
+run-name: PyPI ${{ inputs.release_tag }} @ ${{ inputs.source_sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        required: true
+        type: string
+      source_sha:
+        required: true
+        type: string
+      release_run_id:
+        description: Canonical same-repository relay run
+        required: true
+        type: string
+permissions: {}
+jobs:
+  prepare:
+    if: >-
+      github.repository == 'Living-Proof-Labs/livingproof-unitree-go1' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      checksums: ${{ steps.seal.outputs.checksums }}
+      artifact-id: ${{ steps.retain.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Stage only the authenticated original release bytes
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/split-pypi-proof@66bdb686e0103c3357a579f2e002b17853cf8a87 # v9.18.0
+        with:
+          mode: stage
+          distribution: livingproof-unitree-go1
+          tag: ${{ inputs.release_tag }}
+          source-sha: ${{ inputs.source_sha }}
+          relay-run-id: ${{ inputs.release_run_id }}
+      - name: Seal the authenticated bytes before any package execution
+        id: seal
+        working-directory: pypi-dist
+        run: |
+          {
+            echo 'checksums<<CHECKSUMS'
+            sha256sum -- *.whl *.tar.gz
+            echo CHECKSUMS
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.source_sha }}
+          path: source
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c
+        with:
+          python-version: '3.12.16'
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libosmesa6
+      - run: python -m pip install uv==0.13.6
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/check-pypi-metadata@8fcc5d80015e27a71d4ee29740a8efc5fcddb09b # v9.17.0
+        with:
+          packages-dir: pypi-dist/
+      - name: Clean-install both original distributions on the tagged lock
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          EXPECTED_CHECKSUMS: ${{ steps.seal.outputs.checksums }}
+        run: |
+          set -euo pipefail
+          test "$(git -C source rev-parse HEAD)" = "$SOURCE_SHA"
+          bash tools/check_python_distributions.sh source pypi-dist "${RELEASE_TAG#v}"
+          cd pypi-dist
+          printf '%s\n' "$EXPECTED_CHECKSUMS" | sha256sum --check --strict
+      - id: retain
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: go1-pypi-distributions-${{ github.run_attempt }}
+          path: pypi-dist/
+          if-no-files-found: error
+  publish:
+    needs: prepare
+    if: >-
+      github.repository == 'Living-Proof-Labs/livingproof-unitree-go1' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: go1-pypi-${{ inputs.source_sha }}
+      cancel-in-progress: false
+    environment:
+      name: pypi
+      url: https://pypi.org/project/livingproof-unitree-go1/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact-id }}
+          path: pypi-dist/
+          merge-multiple: true
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@8fcc5d80015e27a71d4ee29740a8efc5fcddb09b # v9.17.0
+        with:
+          checksums: ${{ needs.prepare.outputs.checksums }}
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: pypi-dist/

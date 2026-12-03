@@ -75,6 +75,7 @@ def gate_allows(expr: str, context: dict) -> bool:
             cur = cur[part]
         return cur
 
+    text = text.replace("cancelled()", "cancelled")
     out: list[str] = []
     pos = 0
     while pos < len(text):
@@ -116,8 +117,9 @@ def completion(*, tip: str, tested: str, conclusion: str = "success", **override
     """The github context of the Release run that a completed Test run starts."""
     run: dict = {
         "event": "push",
+        "path": ".github/workflows/test.yml",
         "head_branch": "main",
-        "head_repository": {"full_name": REPO},
+        "head_repository": {"full_name": REPO, "id": 12},
         "conclusion": conclusion,
         "head_sha": tested,
     }
@@ -126,9 +128,10 @@ def completion(*, tip: str, tested: str, conclusion: str = "success", **override
         "github": {
             "event_name": "workflow_run",
             "ref": "refs/heads/main",
+            "ref_protected": True,
             "sha": tip,  # workflow_run: last commit on the default branch
             "repository": REPO,
-            "event": {"workflow_run": run},
+            "event": {"action": "completed", "repository": {"id": 12}, "workflow_run": run},
         }
     }
 
@@ -254,7 +257,7 @@ def _assert_release_job_boundaries(text: str) -> None:
     perms = _top_section(code, "permissions")
     assert perms is not None and perms.strip() == "contents: read"
     jobs = _jobs(code)
-    assert set(jobs) == {"release", "deploy-manual"}
+    assert set(jobs) == {"release", "package", "assemble", "deploy-manual"}
     name, body = "release", jobs["release"]
     assert not re.search(r"^    steps:", body, re.M), (
         "no steps: nothing from the repository runs with contents: write"
@@ -266,13 +269,14 @@ def _assert_release_job_boundaries(text: str) -> None:
         body,
         re.M,
     )
-    for forbidden in ("secrets:", "with:", "env:", "continue-on-error:", "needs:"):
+    assert "    with:\n      draft-release: true" in body
+    for forbidden in ("secrets:", "env:", "continue-on-error:", "needs:"):
         assert not re.search(rf"^    {re.escape(forbidden)}", body, re.M), name
     # Check the entire delivery call: no extra steps, secrets or broader permissions.
     assert (
         jobs["deploy-manual"].strip()
-        == """    needs: release
-    if: needs.release.outputs.published == 'true'
+        == """    needs: [release, assemble]
+    if: ${{ !cancelled() && needs.assemble.result == 'success' }}
     permissions:
       contents: read
       pages: write
@@ -287,7 +291,7 @@ def _assert_release_job_boundaries(text: str) -> None:
     assert "cancel-in-progress" not in text
 
 
-def test_release_workflow_keeps_one_contents_writer_and_exact_gated_docs_call() -> None:
+def test_release_workflow_keeps_writers_bounded_and_exact_gated_docs_call() -> None:
     _assert_release_job_boundaries(RELEASE.read_text(encoding="utf-8"))
 
 
@@ -302,11 +306,17 @@ def test_release_job_boundary_mutations_are_rejected(mutation):
     elif mutation == "writer-steps":
         text = text.replace("  release:\n", "  release:\n    steps: []\n", 1)
     elif mutation == "delivery-write":
-        text = text.replace("      contents: read", "      contents: write", 1)
+        text = text.replace(
+            "      contents: read\n      pages: write",
+            "      contents: write\n      pages: write",
+            1,
+        )
     elif mutation == "ungated":
-        text = text.replace("if: needs.release.outputs.published == 'true'", "if: always()", 1)
+        text = text.replace(
+            "if: ${{ !cancelled() && needs.assemble.result == 'success' }}", "if: always()", 1
+        )
     elif mutation == "no-dependency":
-        text = text.replace("    needs: release\n", "", 1)
+        text = text.replace("    needs: [release, assemble]\n", "", 1)
     else:
         text = text.replace(
             "uses: ./.github/workflows/docs.yml", "uses: ./.github/workflows/other.yml", 1
@@ -315,13 +325,65 @@ def test_release_job_boundary_mutations_are_rejected(mutation):
         _assert_release_job_boundaries(text)
 
 
-@pytest.mark.parametrize("published", ["true", "false", "", "missing", "failed", "skipped"])
-def test_docs_delivery_requires_published_release(published):
+@pytest.mark.parametrize("result", ["success", "failure", "skipped", "cancelled", ""])
+@pytest.mark.parametrize("cancelled", [False, True])
+def test_docs_delivery_requires_successful_immutable_assembly(result, cancelled):
     job = _jobs(_code(RELEASE.read_text(encoding="utf-8")))["deploy-manual"]
-    assert re.search(r"^    needs: release$", job, re.M)
+    assert re.search(r"^    needs: \[release, assemble\]$", job, re.M)
     assert gate_allows(
-        _if_expr(job), {"needs": {"release": {"outputs": {"published": published}}}}
-    ) == (published == "true")
+        _if_expr(job), {"cancelled": cancelled, "needs": {"assemble": {"result": result}}}
+    ) == (result == "success" and not cancelled)
+
+
+def test_go1_release_assets_are_sealed_before_the_shared_split_handoff():
+    jobs = _jobs(_code(RELEASE.read_text(encoding="utf-8")))
+    package, assembly = jobs["package"], jobs["assemble"]
+    assert "contents: read" in package and "contents: write" not in package
+    assert package.index("id: seal") < package.index("tools/check_python_distributions.sh")
+    assert package.index("tools/check_python_distributions.sh") < package.index(
+        "Verify exact sealed release set before transfer"
+    )
+    assert "run: *verify_go1_release_assets" in assembly
+    assert "dist/*.whl" not in assembly and "dist/*.tar.gz" not in assembly
+    assert "actions/checkout@" not in assembly
+    assert "publish-draft-release@" in assembly and "asset-policy: strict" in assembly
+    conditions = _if_expr(assembly)
+    for gate in (
+        "!cancelled()",
+        "github.ref_protected",
+        "needs.release.result == 'success'",
+        "needs.package.result == 'success'",
+        "needs.release.outputs.draft-created == 'true'",
+        "needs.release.outputs.commit == github.sha",
+        "needs.package.outputs.artifact-id != ''",
+    ):
+        assert gate in conditions
+    assert "||" not in conditions
+
+
+def test_go1_relay_and_receiver_do_not_publish_without_shared_proof():
+    relay = (WORKFLOWS / "dispatch-pypi.yml").read_text(encoding="utf-8")
+    receiver = (WORKFLOWS / "publish-pypi.yml").read_text(encoding="utf-8")
+    discover, queue = (_jobs(_code(relay))[name] for name in ("identify", "queue"))
+    prepare, publish = (_jobs(_code(receiver))[name] for name in ("prepare", "publish"))
+    assert "workflows: [Release]" in relay
+    assert "source-event: split-release" in queue
+    assert "needs.identify.outputs.tag != ''" in _if_expr(queue)
+    assert "actions: write" not in discover + prepare + publish
+    assert "id-token: write" not in discover + queue + prepare
+    assert "check-pypi-metadata@" in prepare
+    assert "verify-pypi@" in publish and "gh-action-pypi-publish@" in publish
+    assert "environment:" in publish and "name: pypi" in publish
+    assert "github.actor == 'github-actions[bot]'" in _if_expr(prepare)
+    assert "github.actor == 'github-actions[bot]'" in _if_expr(publish)
+    for job in (discover, prepare):
+        assert "/split-pypi-proof@66bdb686e0103c3357a579f2e002b17853cf8a87" in job
+        assert "distribution: livingproof-unitree-go1" in job
+    assert "mode: discover" in discover
+    assert prepare.index("mode: stage") < prepare.index("id: seal")
+    assert prepare.index("id: seal") < prepare.index("tools/check_python_distributions.sh")
+    assert prepare.index("tools/check_python_distributions.sh") < prepare.index("sha256sum --check")
+    assert "relay-run-id: ${{ inputs.release_run_id }}" in prepare
 
 
 def test_release_workflow_listens_only_to_the_test_workflow_by_its_exact_name() -> None:

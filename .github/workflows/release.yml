@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 name: Release
+run-name: >-
+  PyPI release ${{ github.event.workflow_run.head_sha }}
+  (Test ${{ github.event.workflow_run.id }}:${{ github.event.workflow_run.run_attempt }})
 on:
   workflow_run:
     workflows: [Test]
@@ -9,22 +12,146 @@ permissions:
   contents: read
 jobs:
   release:
-    # semantic-release.yml@v3.0.0 analyzes conventional commits, then tags
-    # v${version} and publishes a GitHub release. It does not write a version
-    # into pyproject.toml.
+    # The shared writer creates only the exact tested tag and its draft.
     if: >-
-      github.event_name == 'workflow_run' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event_name == 'workflow_run' && github.event.action == 'completed' &&
+      github.event.workflow_run.path == '.github/workflows/test.yml' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_repository.id == github.event.repository.id &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_sha == github.sha
     permissions:
       contents: write
     uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.17.0
-  deploy-manual:
+    with:
+      draft-release: true
+  package:
     needs: release
-    if: needs.release.outputs.published == 'true'
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event_name == 'workflow_run' && needs.release.result == 'success' &&
+      needs.release.outputs.draft-created == 'true' && needs.release.outputs.commit == github.sha &&
+      needs.release.outputs.version != '' &&
+      needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.retain.outputs.artifact-id }}
+      checksums: ${{ steps.seal.outputs.checksums }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.release.outputs.git-tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c
+        with:
+          python-version: '3.12.16'
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libosmesa6
+      - run: python -m pip install uv==0.13.6
+      - name: Build and seal both originals from the exact tagged source
+        id: seal
+        env:
+          TAG: ${{ needs.release.outputs.git-tag }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$GITHUB_SHA"
+          uv --no-config build --no-sources --no-create-gitignore --out-dir dist
+          {
+            echo 'checksums<<CHECKSUMS'
+            cd dist
+            sha256sum -- "livingproof_unitree_go1-${VERSION}-py3-none-any.whl" "livingproof_unitree_go1-${VERSION}.tar.gz"
+            echo CHECKSUMS
+          } >> "$GITHUB_OUTPUT"
+      - name: Smoke test the sealed originals
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+        run: bash tools/check_python_distributions.sh . dist "$VERSION"
+      - name: Verify exact sealed release set before transfer
+        working-directory: dist
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+          EXPECTED_CHECKSUMS: ${{ steps.seal.outputs.checksums }}
+          CREATE_MANIFEST: 'true'
+        run: &verify_go1_release_assets |
+          python3 - <<'PY'
+          import hashlib
+          import os
+          from pathlib import Path
+
+          stem = "livingproof_unitree_go1-" + os.environ["VERSION"]
+          pair = (Path(stem + "-py3-none-any.whl"), Path(stem + ".tar.gz"))
+          manifest = Path("SHA256SUMS")
+          create_manifest = os.environ.get("CREATE_MANIFEST") == "true"
+          required = set(pair) if create_manifest else {*pair, manifest}
+          if set(Path(".").iterdir()) != required or not all(
+              path.is_file() and not path.is_symlink() for path in required
+          ):
+              raise SystemExit("Unexpected Go1 release asset set")
+          receipt = "\n".join(
+              f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}" for path in pair
+          )
+          if receipt != os.environ["EXPECTED_CHECKSUMS"]:
+              raise SystemExit("Go1 release assets differ from the pre-smoke seal")
+          sealed = (receipt + "\n").encode("ascii")
+          if create_manifest:
+              with manifest.open("xb") as output:
+                  output.write(sealed)
+          elif manifest.read_bytes() != sealed:
+              raise SystemExit("Go1 release assets differ from the pre-smoke seal")
+          PY
+      - id: retain
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: go1-release-distributions-${{ github.run_attempt }}
+          path: |
+            dist/livingproof_unitree_go1-${{ needs.release.outputs.version }}-py3-none-any.whl
+            dist/livingproof_unitree_go1-${{ needs.release.outputs.version }}.tar.gz
+            dist/SHA256SUMS
+          if-no-files-found: error
+  assemble:
+    needs: [release, package]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event_name == 'workflow_run' && needs.release.result == 'success' &&
+      needs.package.result == 'success' && needs.release.outputs.draft-created == 'true' &&
+      needs.release.outputs.commit == github.sha && needs.release.outputs.version != '' &&
+      needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version) &&
+      needs.package.outputs.artifact-id != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact-id }}
+          path: dist/
+          merge-multiple: true
+      - name: Verify exact sealed release set before immutable publication
+        working-directory: dist
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+          EXPECTED_CHECKSUMS: ${{ needs.package.outputs.checksums }}
+        run: *verify_go1_release_assets
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@8fcc5d80015e27a71d4ee29740a8efc5fcddb09b # v9.17.0
+        with:
+          tag: ${{ needs.release.outputs.git-tag }}
+          asset-policy: strict
+          assets: |
+            dist/livingproof_unitree_go1-${{ needs.release.outputs.version }}-py3-none-any.whl
+            dist/livingproof_unitree_go1-${{ needs.release.outputs.version }}.tar.gz
+            dist/SHA256SUMS
+  deploy-manual:
+    needs: [release, assemble]
+    if: ${{ !cancelled() && needs.assemble.result == 'success' }}
     permissions:
       contents: read
       pages: write

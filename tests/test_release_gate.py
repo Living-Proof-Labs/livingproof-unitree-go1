@@ -238,6 +238,9 @@ def _context(
     *,
     event_name: str = "workflow_run",
     trigger_event: str = "push",
+    trigger_path: str = ".github/workflows/test.yml",
+    trigger_action: str = "completed",
+    protected: bool = True,
     head_branch: str = "main",
     head_repo: str = _REPO,
     conclusion: str = "success",
@@ -248,16 +251,20 @@ def _context(
         "github": {
             "event_name": event_name,
             "ref": "refs/heads/main",
+            "ref_protected": protected,
             "sha": sha,
             "repository": _REPO,
             "event": {
+                "action": trigger_action,
+                "repository": {"id": 12},
                 "workflow_run": {
                     "event": trigger_event,
+                    "path": trigger_path,
                     "head_branch": head_branch,
-                    "head_repository": {"full_name": head_repo},
+                    "head_repository": {"full_name": head_repo, "id": 12},
                     "conclusion": conclusion,
                     "head_sha": head_sha,
-                }
+                },
             },
         }
     }
@@ -269,6 +276,9 @@ def _evaluate_release_gate_cases(expr: str) -> list[str]:
         problems.append("release job rejects a passing main push Test run on matching SHA")
     bad_cases = [
         ("failed Test", _context(conclusion="failure")),
+        ("unprotected branch", _context(protected=False)),
+        ("different workflow", _context(trigger_path=".github/workflows/docs.yml")),
+        ("nonterminal callback", _context(trigger_action="requested")),
         ("cancelled Test", _context(conclusion="cancelled")),
         ("skipped Test", _context(conclusion="skipped")),
         ("timed_out Test", _context(conclusion="timed_out")),
