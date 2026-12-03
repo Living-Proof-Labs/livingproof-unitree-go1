@@ -45,6 +45,26 @@ task reference      # tick-by-tick match against play_go1_joystick.py (500 ticks
 task profile:measure   # width, length and mass from the pinned model
 ```
 
+## Prepare an installed package
+
+A wheel includes the same robot, runner, and configuration profiles and pin manifest
+as the checkout. Before using an installed adapter, prepare its writable runtime
+directory and fetch the original pinned upstream assets:
+
+```sh
+python -m lpl_go1.prepare
+```
+
+Preparation uses a version-specific directory below `$XDG_CACHE_HOME` (or
+`~/.cache`). To choose a different location, set `LIVINGPROOF_GO1_DATA_ROOT` before
+both preparation and simulation. The command reuses verified downloads and refuses
+to overwrite a profile that differs from the package. Importing the adapter does
+not download files or write to its installation.
+
+This supports installed adapter simulation and the Playground reference command.
+Official verification still uses the exact robot checkout and evidence locks from
+livingproof-verification; an installed data directory is not a Git checkout.
+
 ## Verification
 
 Scenario runs are not started from this repository. [livingproof-verification](https://github.com/Living-Proof-Labs/livingproof-verification) selects the robot tag, the configuration, the world and the scenario, and it holds the release pins for that run. `test.yml` in this repository runs ruff and the adapter and configuration tests. A capability result is produced there, not here.

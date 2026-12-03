@@ -34,6 +34,13 @@ local_scheme = "no-local-version"
 [tool.hatch.build.targets.wheel]
 packages = ["src/lpl_go1"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"configurations/playground.json" = "lpl_go1/_data/configurations/playground.json"
+"manifest.json" = "lpl_go1/_data/manifest.json"
+"pins.json" = "lpl_go1/_data/pins.json"
+"robot.json" = "lpl_go1/_data/robot.json"
+"runner.json" = "lpl_go1/_data/runner.json"
+
 [tool.uv]
 # Rebuild the editable install's metadata when the commit or the tags change.
 cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true } }]
