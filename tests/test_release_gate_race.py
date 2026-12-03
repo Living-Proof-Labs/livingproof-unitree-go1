@@ -372,7 +372,11 @@ def test_go1_relay_and_receiver_do_not_publish_without_shared_proof():
     assert "github.actor == 'github-actions[bot]'" in _if_expr(prepare)
     assert "github.actor == 'github-actions[bot]'" in _if_expr(publish)
     for job in (discover, prepare):
-        assert "exit 1" in job or "/split-pypi-proof@" in job
+        assert "/split-pypi-proof@66bdb686e0103c3357a579f2e002b17853cf8a87" in job
+        assert "distribution: livingproof-unitree-go1" in job
+    assert "mode: discover" in discover
+    assert "mode: stage" in prepare
+    assert "relay-run-id: ${{ inputs.release_run_id }}" in prepare
 
 
 def test_release_workflow_listens_only_to_the_test_workflow_by_its_exact_name() -> None:

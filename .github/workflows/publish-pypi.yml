@@ -34,12 +34,14 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      # Replace only with the reviewed, immutable shared split-pypi-proof release.
-      # stage mode takes the Go1 distribution, release_tag, source_sha and release_run_id.
-      - name: Require the released shared split proof
-        run: |
-          echo "::error::Automatic Go1 PyPI publication is disabled pending the shared split release verifier."
-          exit 1
+      - name: Stage only the authenticated original release bytes
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/split-pypi-proof@66bdb686e0103c3357a579f2e002b17853cf8a87 # v9.18.0
+        with:
+          mode: stage
+          distribution: livingproof-unitree-go1
+          tag: ${{ inputs.release_tag }}
+          source-sha: ${{ inputs.source_sha }}
+          relay-run-id: ${{ inputs.release_run_id }}
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ inputs.source_sha }}

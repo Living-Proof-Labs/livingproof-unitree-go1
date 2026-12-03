@@ -34,13 +34,12 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      # Replace only with the reviewed, immutable shared split-pypi-proof release.
-      # discover mode takes the canonical Go1 distribution and uses the GitHub event.
-      - name: Require the released shared split proof
+      - name: Authenticate the original Test and Release attempts
         id: proof
-        run: |
-          echo "::error::Automatic Go1 PyPI dispatch is disabled pending the shared split release verifier."
-          exit 1
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/split-pypi-proof@66bdb686e0103c3357a579f2e002b17853cf8a87 # v9.18.0
+        with:
+          mode: discover
+          distribution: livingproof-unitree-go1
   queue:
     needs: identify
     if: needs.identify.outputs.tag != '' && needs.identify.outputs.source-sha == github.event.workflow_run.head_sha
