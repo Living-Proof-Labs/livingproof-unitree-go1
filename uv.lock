@@ -174,7 +174,7 @@ wheels = [
 [[package]]
 name = "livingproof-sim-mujoco"
 version = "3.10.2"
-source = { git = "https://github.com/Living-Proof-Labs/livingproof-sim-mujoco.git?tag=v3.10.2#d22c479d0fb5355105660ff079fec262777094a2" }
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jsonschema" },
     { name = "livingproof-common" },
@@ -183,6 +183,10 @@ dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "onnxruntime" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/83/be/331b3dfec33d9dbe2d484b3f3f285ecee68143bd1c5aac0f510df1462b09/livingproof_sim_mujoco-3.10.2.tar.gz", hash = "sha256:ae1060e5e764840cf5fa3454dd462f39250c29a28f4aed9edbe2bc0626d1b07e", size = 496687, upload-time = "2026-12-03T13:12:54.704Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/36/8b/cc32cb67a5fdd00c710d36e445c7442255aa5ea4d5ed7bd1243ef49e6c24/livingproof_sim_mujoco-3.10.2-py3-none-any.whl", hash = "sha256:e9762628cd152363963d9eafcdd73f16a5a5ba77a9c5a0052cc10e90b7a51ffe", size = 120830, upload-time = "2026-12-03T13:12:53.57Z" },
 ]
 
 [package.optional-dependencies]
@@ -216,7 +220,7 @@ dev = [
 requires-dist = [
     { name = "imageio", extras = ["ffmpeg"], specifier = "==2.38.2" },
     { name = "jsonschema", specifier = "==4.26.0" },
-    { name = "livingproof-sim-mujoco", extras = ["media"], git = "https://github.com/Living-Proof-Labs/livingproof-sim-mujoco.git?tag=v3.10.2" },
+    { name = "livingproof-sim-mujoco", extras = ["media"], specifier = ">=3.10.2" },
     { name = "mujoco", specifier = "==3.17.0" },
     { name = "numpy", marker = "python_full_version < '3.12'", specifier = "==2.4.6" },
     { name = "numpy", marker = "python_full_version >= '3.12'", specifier = "==2.5.4" },

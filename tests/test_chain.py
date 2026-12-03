@@ -15,16 +15,13 @@ from lpl_go1 import ROOT
 from lpl_go1.adapter import ROBOT
 
 
-def test_adapter_library_is_a_released_tag():
-    """livingproof-sim-mujoco is the library this adapter imports, pinned by tag."""
+def test_declared_adapter_resolves_to_the_robot_entry_point():
+    """The adapter is the robot entry point, not a verification or release pin."""
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
-    source = pyproject["tool"]["uv"]["sources"]["livingproof-sim-mujoco"]
-    assert set(source) == {"git", "tag"}
-    assert re.fullmatch(r"v\d+\.\d+\.\d+", source["tag"])
-    assert source["git"].endswith("livingproof-sim-mujoco.git")
-    uv_lock = (ROOT / "uv.lock").read_text()
-    assert f"livingproof-sim-mujoco.git?tag={source['tag']}#" in uv_lock
-    assert pyproject["tool"]["livingproof"]["adapter"] == "lpl_go1.adapter:ROBOT"
+    adapter = pyproject["tool"]["livingproof"]["adapter"]
+    assert adapter == "lpl_go1.adapter:ROBOT"
+    module, attribute = adapter.split(":")
+    assert getattr(importlib.import_module(module), attribute) is ROBOT
 
 
 def test_there_is_no_verification_lock_or_evidence_entry_point():
@@ -63,7 +60,9 @@ def test_test_workflow_runs_on_pull_request():
     assert "uses: Living-Proof-Labs/capability-verifier/" not in body
     assert not (ROOT / ".github/workflows/verify.yml").exists()
     assert sorted(p.name for p in (ROOT / ".github/workflows").iterdir()) == [
+        "dispatch-pypi.yml",
         "docs.yml",
+        "publish-pypi.yml",
         "release.yml",
         "test.yml",
     ]
