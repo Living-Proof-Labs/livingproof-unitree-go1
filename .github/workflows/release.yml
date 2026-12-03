@@ -53,17 +53,31 @@ jobs:
           python-version: '3.12.16'
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libosmesa6
       - run: python -m pip install uv==0.13.6
-      - name: Build and verify both originals from the exact tagged source
+      - name: Build and seal both originals from the exact tagged source
+        id: seal
         env:
           TAG: ${{ needs.release.outputs.git-tag }}
-          VERSION: ${{ needs.release.outputs.version }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$GITHUB_SHA"
           uv --no-config build --no-sources --no-create-gitignore --out-dir dist
+          {
+            echo 'checksums<<CHECKSUMS'
+            cd dist
+            sha256sum -- *.whl *.tar.gz
+            echo CHECKSUMS
+          } >> "$GITHUB_OUTPUT"
+      - name: Smoke test the sealed originals
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+          EXPECTED_CHECKSUMS: ${{ steps.seal.outputs.checksums }}
+        run: |
+          set -euo pipefail
           bash tools/check_python_distributions.sh . dist "$VERSION"
-          (cd dist; sha256sum -- *.whl *.tar.gz > SHA256SUMS)
+          cd dist
+          printf '%s\n' "$EXPECTED_CHECKSUMS" > SHA256SUMS
+          sha256sum --check --strict SHA256SUMS
       - id: retain
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

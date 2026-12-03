@@ -42,6 +42,15 @@ jobs:
           tag: ${{ inputs.release_tag }}
           source-sha: ${{ inputs.source_sha }}
           relay-run-id: ${{ inputs.release_run_id }}
+      - name: Seal the authenticated bytes before any package execution
+        id: seal
+        working-directory: pypi-dist
+        run: |
+          {
+            echo 'checksums<<CHECKSUMS'
+            sha256sum -- *.whl *.tar.gz
+            echo CHECKSUMS
+          } >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ inputs.source_sha }}
@@ -60,19 +69,13 @@ jobs:
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
           SOURCE_SHA: ${{ inputs.source_sha }}
+          EXPECTED_CHECKSUMS: ${{ steps.seal.outputs.checksums }}
         run: |
           set -euo pipefail
           test "$(git -C source rev-parse HEAD)" = "$SOURCE_SHA"
           bash tools/check_python_distributions.sh source pypi-dist "${RELEASE_TAG#v}"
-      - name: Seal the verified publication bytes
-        id: seal
-        working-directory: pypi-dist
-        run: |
-          {
-            echo 'checksums<<CHECKSUMS'
-            sha256sum -- *.whl *.tar.gz
-            echo CHECKSUMS
-          } >> "$GITHUB_OUTPUT"
+          cd pypi-dist
+          printf '%s\n' "$EXPECTED_CHECKSUMS" | sha256sum --check --strict
       - id: retain
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

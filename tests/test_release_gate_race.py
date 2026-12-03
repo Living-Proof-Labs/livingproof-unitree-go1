@@ -339,7 +339,8 @@ def test_go1_release_assets_are_sealed_before_the_shared_split_handoff():
     jobs = _jobs(_code(RELEASE.read_text(encoding="utf-8")))
     package, assembly = jobs["package"], jobs["assemble"]
     assert "contents: read" in package and "contents: write" not in package
-    assert "tools/check_python_distributions.sh" in package
+    assert package.index("id: seal") < package.index("tools/check_python_distributions.sh")
+    assert package.index("tools/check_python_distributions.sh") < package.index("sha256sum --check")
     assert "actions/checkout@" not in assembly
     assert "publish-draft-release@" in assembly and "asset-policy: strict" in assembly
     conditions = _if_expr(assembly)
@@ -375,7 +376,9 @@ def test_go1_relay_and_receiver_do_not_publish_without_shared_proof():
         assert "/split-pypi-proof@66bdb686e0103c3357a579f2e002b17853cf8a87" in job
         assert "distribution: livingproof-unitree-go1" in job
     assert "mode: discover" in discover
-    assert "mode: stage" in prepare
+    assert prepare.index("mode: stage") < prepare.index("id: seal")
+    assert prepare.index("id: seal") < prepare.index("tools/check_python_distributions.sh")
+    assert prepare.index("tools/check_python_distributions.sh") < prepare.index("sha256sum --check")
     assert "relay-run-id: ${{ inputs.release_run_id }}" in prepare
 
 
