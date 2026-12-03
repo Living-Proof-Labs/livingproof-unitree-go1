@@ -12,7 +12,7 @@ def _runtime_root() -> Path:
     if not BUNDLED_DATA.is_dir():
         return Path(__file__).resolve().parents[2]
     if override := os.environ.get("LIVINGPROOF_GO1_DATA_ROOT"):
-        return Path(override).expanduser().resolve()
+        return Path(override).expanduser().absolute()
     cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
     return cache / "livingproof-unitree-go1" / version("livingproof-unitree-go1")
 

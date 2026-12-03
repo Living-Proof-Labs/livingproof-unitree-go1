@@ -57,8 +57,9 @@ python -m lpl_go1.prepare
 
 Preparation uses a version-specific directory below `$XDG_CACHE_HOME` (or
 `~/.cache`). To choose a different location, set `LIVINGPROOF_GO1_DATA_ROOT` before
-both preparation and simulation. The command reuses verified downloads and refuses
-to overwrite a profile that differs from the package. Importing the adapter does
+both preparation and simulation. Use a real directory outside Python's installation
+directories. Preparation rejects symlinks on its destination paths, reuses verified
+downloads, and refuses to overwrite profiles that differ from the package. Importing the adapter does
 not download files or write to its installation.
 
 This supports installed adapter simulation and the Playground reference command.

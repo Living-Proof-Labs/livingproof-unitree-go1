@@ -2,28 +2,86 @@
 """Prepare a writable Go1 data directory and fetch the checksum-pinned assets."""
 
 import argparse
+import json
 from pathlib import Path
+import site
+import stat
+import sysconfig
 
 from livingproof_sim_mujoco import pins
 
 from lpl_go1 import BUNDLED_DATA, ROOT
 
 
+def _check_path(path: Path, *, directory: bool) -> bool:
+    """Check the complete path, without following an existing symlink."""
+    for component in (*reversed(path.parents), path):
+        try:
+            mode = component.lstat().st_mode
+        except FileNotFoundError:
+            return False
+        want_directory = component != path or directory
+        wanted = stat.S_ISDIR if want_directory else stat.S_ISREG
+        if not wanted(mode):
+            kind = "directory" if want_directory else "regular file"
+            raise ValueError(f"Unsafe Go1 data path: {component} is not a real {kind}")
+    return True
+
+
+def _install_roots() -> set[Path]:
+    roots = {
+        BUNDLED_DATA.parent.parent,
+        Path(sysconfig.get_path("purelib")),
+        Path(sysconfig.get_path("platlib")),
+        *(Path(path) for path in site.getsitepackages()),
+    }
+    if user_site := site.getusersitepackages():
+        roots.add(Path(user_site))
+    return {path.resolve() for path in roots}
+
+
+def _relative(path: str) -> Path:
+    relative = Path(path)
+    if relative.is_absolute() or ".." in relative.parts or not relative.parts:
+        raise ValueError(f"Expected a path within bundled Go1 data: {path}")
+    return relative
+
+
+def _preflight(root: Path) -> list[tuple[Path, bytes]]:
+    _check_path(root, directory=True)
+    if any(root.resolve().is_relative_to(install) for install in _install_roots()):
+        raise ValueError("Go1 data root must be outside installed package directories")
+
+    pending = []
+    for source in sorted(BUNDLED_DATA.rglob("*.json")):
+        destination = root / source.relative_to(BUNDLED_DATA)
+        payload = source.read_bytes()
+        if not _check_path(destination, directory=False):
+            pending.append((destination, payload))
+        elif destination.read_bytes() != payload:
+            raise ValueError(
+                f"{destination} differs from the installed Go1 profile. "
+                "Choose a clean LIVINGPROOF_GO1_DATA_ROOT; no profile was overwritten."
+            )
+
+    # Validate all paths the pinned downloader can touch before writing profiles or
+    # making any requests. Read only the bundled manifest, never a caller-edited copy.
+    manifest = json.loads((BUNDLED_DATA / "pins.json").read_bytes())
+    for group in manifest["groups"].values():
+        destination = root / _relative(group["dest"])
+        _check_path(destination, directory=True)
+        for filename in group["files"]:
+            _check_path(destination / _relative(filename), directory=False)
+    return pending
+
+
 def prepare(root: Path = ROOT) -> None:
     if BUNDLED_DATA.is_dir():
-        for source in sorted(BUNDLED_DATA.rglob("*.json")):
-            destination = root / source.relative_to(BUNDLED_DATA)
-            payload = source.read_bytes()
+        root = root.expanduser().absolute()
+        for destination, payload in _preflight(root):
             destination.parent.mkdir(parents=True, exist_ok=True)
-            try:
-                with destination.open("xb") as output:
-                    output.write(payload)
-            except FileExistsError:
-                if destination.read_bytes() != payload:
-                    raise ValueError(
-                        f"{destination} differs from the installed Go1 profile. "
-                        "Choose a clean LIVINGPROOF_GO1_DATA_ROOT; no profile was overwritten."
-                    ) from None
+            with destination.open("xb") as output:
+                output.write(payload)
     pins.fetch(root)
 
 
