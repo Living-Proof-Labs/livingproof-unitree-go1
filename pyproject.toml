@@ -9,7 +9,7 @@ dependencies = [
     "numpy==2.4.6; python_version < '3.12'",
     "numpy==2.5.4; python_version >= '3.12'",
     "imageio[ffmpeg]==2.38.2",
-    "livingproof-sim-mujoco[media]>=3.9.31",
+    "livingproof-sim-mujoco[media]>=3.10.2",
     "jsonschema==4.26.0",
     "referencing==0.37.0",
 ]
@@ -37,7 +37,6 @@ packages = ["src/lpl_go1"]
 [tool.uv]
 # Rebuild the editable install's metadata when the commit or the tags change.
 cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true } }]
-
 
 [tool.pytest.ini_options]
 addopts = "-ra"

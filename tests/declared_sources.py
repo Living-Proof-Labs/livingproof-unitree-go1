@@ -9,8 +9,11 @@ files) and named by path and sha256, exactly as a verification lock records it.
 """
 
 import hashlib
+from importlib.metadata import version
 from pathlib import Path
 import shutil
+
+from livingproof_sim_mujoco.evidence import adapter_commit
 
 from lpl_go1 import ROOT
 
@@ -24,3 +27,8 @@ def parameters_source(source: Path) -> dict:
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, dest)
     return {"path": dest.relative_to(ROOT).as_posix(), "sha256": digest}
+
+
+def runner_release() -> dict[str, str]:
+    """Use the simulator’s own installed build identity for caller-lock provenance."""
+    return {"tag": f"v{version('livingproof-sim-mujoco')}", "commit": adapter_commit()}
