@@ -2,7 +2,7 @@
 """The sim-mujoco v3 pin and its --lock contract, checked against the installed release.
 
 Vera's review checks, automated: pyproject, uv.lock and the installed package name the
-same released v3 tag, and the installed release's evidence and ``walk stand`` commands
+same registry-backed v3 release, and the installed release's evidence and ``walk stand`` commands
 refuse to run without ``--lock``.
 """
 
@@ -15,24 +15,27 @@ import tomllib
 from lpl_go1 import ROOT
 
 ADAPTER = "lpl_go1.adapter:ROBOT"
-URL = "https://github.com/Living-Proof-Labs/livingproof-sim-mujoco.git"
+NAME = "livingproof-sim-mujoco"
 
 
-def _source_tag():
-    sources = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["uv"]["sources"]
-    entry = sources["livingproof-sim-mujoco"]
-    assert entry["git"] == URL
-    return entry["tag"]
-
-
-def test_pyproject_lock_and_installed_release_agree_on_a_v3_tag():
-    tag = _source_tag()
-    assert re.fullmatch(r"v3\.\d+\.\d+", tag), tag
+def test_pyproject_lock_and_installed_release_agree_on_registry_v3():
+    manifest = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    (requirement,) = [x for x in manifest["project"]["dependencies"] if x.startswith(NAME)]
+    floor = re.fullmatch(r"livingproof-sim-mujoco\[media\]>=(3\.\d+\.\d+)", requirement)
+    assert floor, requirement
+    assert NAME not in manifest.get("tool", {}).get("uv", {}).get("sources", {})
     lock = tomllib.loads((ROOT / "uv.lock").read_text())
-    (package,) = [p for p in lock["package"] if p["name"] == "livingproof-sim-mujoco"]
-    assert package["version"] == tag[1:]
-    assert package["source"]["git"].startswith(f"{URL}?tag={tag}#")
-    assert importlib.metadata.version("livingproof-sim-mujoco") == tag[1:]
+    (package,) = [p for p in lock["package"] if p["name"] == NAME]
+    assert package["source"] == {"registry": "https://pypi.org/simple"}
+    version = package["version"]
+    assert re.fullmatch(r"3\.\d+\.\d+", version), version
+    assert tuple(map(int, version.split("."))) >= tuple(map(int, floor[1].split(".")))
+    assert importlib.metadata.version(NAME) == version
+    assert "media" in package["optional-dependencies"]
+    assert package["wheels"]
+    for artifact in [package["sdist"], *package["wheels"]]:
+        assert artifact["url"].startswith("https://files.pythonhosted.org/packages/")
+        assert re.fullmatch(r"sha256:[0-9a-f]{64}", artifact["hash"])
 
 
 def _run(*args):

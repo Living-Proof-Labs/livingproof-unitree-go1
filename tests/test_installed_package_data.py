@@ -9,6 +9,8 @@ import subprocess
 import sys
 import zipfile
 
+import pytest
+
 from lpl_go1 import ROOT
 
 PROFILES = (
@@ -20,8 +22,10 @@ PROFILES = (
 )
 
 
-def test_installed_wheel_prepares_the_original_profiles_and_runs_the_controller(tmp_path):
-    dist = tmp_path / "dist"
+@pytest.fixture(scope="module")
+def installed_site(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("go1-installed")
+    dist = folder / "dist"
     subprocess.run(["uv", "build", "--wheel", "--out-dir", str(dist)], cwd=ROOT, check=True)
     (wheel,) = dist.glob("*.whl")
     with zipfile.ZipFile(wheel) as archive:
@@ -29,10 +33,17 @@ def test_installed_wheel_prepares_the_original_profiles_and_runs_the_controller(
             assert archive.read(f"lpl_go1/_data/{name}") == (ROOT / name).read_bytes()
         assert not any("/.cache/" in name for name in archive.namelist())
 
-    site = tmp_path / "site"
+    site = folder / "site"
     subprocess.run(
         ["uv", "pip", "install", "--no-deps", "--target", str(site), str(wheel)], check=True
     )
+    return site
+
+
+def test_installed_wheel_prepares_the_original_profiles_and_runs_the_controller(
+    installed_site, tmp_path
+):
+    site = installed_site
     outside = tmp_path / "outside"
     outside.mkdir()
     data = tmp_path / "data"
@@ -85,3 +96,106 @@ def test_installed_wheel_prepares_the_original_profiles_and_runs_the_controller(
     assert refused.returncode != 0
     assert "differs from the installed Go1 profile" in refused.stderr
     assert modified.read_text() == "not the shipped profile"
+
+
+def test_installed_wheel_keeps_versioned_user_cache_default(installed_site, tmp_path):
+    storage = tmp_path / "xdg"
+    env = {
+        **os.environ,
+        "PYTHONPATH": str(installed_site),
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "XDG_CACHE_HOME": str(storage),
+    }
+    env.pop("LIVINGPROOF_GO1_DATA_ROOT", None)
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import lpl_go1, os; from importlib.metadata import version; from pathlib import Path; "
+            "assert lpl_go1.ROOT == Path(os.environ['XDG_CACHE_HOME']) / "
+            "'livingproof-unitree-go1' / version('livingproof-unitree-go1'); "
+            "assert not lpl_go1.ROOT.exists()",
+        ],
+        cwd=tmp_path,
+        env=env,
+        check=True,
+    )
+    assert not storage.exists()
+
+
+@pytest.mark.parametrize(
+    "layout",
+    (
+        "inside-install-target",
+        "inside-bundled-data",
+        "inside-other-package-directory",
+        "symlink-root",
+        "symlink-profile-directory",
+        "symlink-pin-directory",
+        "symlink-pin-file",
+        "non-directory-component",
+    ),
+)
+def test_installed_prepare_rejects_unsafe_paths_before_writes_or_fetch(
+    installed_site, tmp_path, layout
+):
+    root = tmp_path / "data"
+    untouched = tmp_path / "untouched"
+    untouched.mkdir()
+    extra_install = tmp_path / "other-install"
+    error = "Unsafe Go1 data path"
+    if layout.startswith("inside-"):
+        error = "Go1 data root must be outside installed package directories"
+    if layout == "inside-install-target":
+        root = installed_site / "runtime-test"
+    elif layout == "inside-bundled-data":
+        root = installed_site / "lpl_go1" / "_data" / "runtime-test"
+    elif layout == "inside-other-package-directory":
+        extra_install.mkdir()
+        root = extra_install / "runtime-test"
+    elif layout == "symlink-root":
+        root.symlink_to(untouched, target_is_directory=True)
+    elif layout == "symlink-profile-directory":
+        root.mkdir()
+        (root / "configurations").symlink_to(untouched, target_is_directory=True)
+    elif layout == "non-directory-component":
+        root.mkdir()
+        (root / "configurations").write_text("fixture")
+    else:
+        group = next(iter(json.loads((ROOT / "pins.json").read_bytes())["groups"].values()))
+        pin_root = root / group["dest"]
+        if layout == "symlink-pin-directory":
+            pin_root.parent.mkdir(parents=True)
+            pin_root.symlink_to(untouched, target_is_directory=True)
+        else:
+            leaf = pin_root / next(iter(group["files"]))
+            leaf.parent.mkdir(parents=True)
+            leaf.symlink_to(untouched / "fixture")
+
+    env = {
+        **os.environ,
+        "PYTHONPATH": str(installed_site),
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "LIVINGPROOF_GO1_DATA_ROOT": str(root),
+        "GO1_TEST_OTHER_INSTALL": str(extra_install),
+    }
+    refused = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import os, site; from lpl_go1 import prepare; "
+            "site.getsitepackages = lambda: [os.environ['GO1_TEST_OTHER_INSTALL']]\n"
+            "def no_fetch(root): raise AssertionError('unexpected asset fetch')\n"
+            "prepare.pins.fetch = no_fetch\n"
+            "raise SystemExit(prepare.main())",
+        ],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert refused.returncode == 2, refused.stderr
+    assert error in refused.stderr
+    assert not (root / "robot.json").exists()
+    assert not (root / "pins.json").exists()
+    assert not list(untouched.iterdir())

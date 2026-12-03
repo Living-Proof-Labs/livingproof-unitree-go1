@@ -10,7 +10,6 @@ recording-policy mechanics alone do not establish robot performance.
 """
 
 import hashlib
-import importlib.metadata
 import json
 import math
 from pathlib import Path
@@ -21,6 +20,7 @@ import pytest
 from livingproof_scenario_parameters import crosses_exit, route_length
 from livingproof_sim_mujoco import compose, evidence, hallway, scenario
 
+from declared_sources import runner_release
 from lpl_go1 import ROOT
 from lpl_go1.adapter import ROBOT
 
@@ -152,8 +152,6 @@ def run_original_policy_trial(direction, output):
     parameters = document(direction + ".json")
     manifest = json.loads((ROOT / "manifest.json").read_text())
     configuration = next(c for c in manifest["configurations"] if c["name"] == CONFIGURATION)
-    distribution = importlib.metadata.distribution("livingproof-sim-mujoco")
-    runner_commit = json.loads(distribution.read_text("direct_url.json"))["vcs_info"]["commit_id"]
     sources = document("sources.json")
     lock = {
         "plan": {"trials": 1},
@@ -165,7 +163,7 @@ def run_original_policy_trial(direction, output):
         },
         "configurations": [{k: configuration[k] for k in ("name", "path", "version", "sha256")}],
         "releases": {
-            "runner": {"tag": "v" + distribution.version, "commit": runner_commit},
+            "runner": runner_release(),
             "specs": {k: sources[direction + ".json"][k] for k in ("tag", "commit")},
         },
         "sources": {
