@@ -5,7 +5,12 @@ set -euo pipefail
 source=$(realpath "$1")
 dist=$(realpath "$2")
 version=$3
-if [[ ! $version =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ || $version == 0.0.0 ]]; then
+stable='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+# Pull request builds are development versions. Release and receiver jobs never set this.
+if [[ ${GO1_ALLOW_DEVELOPMENT_VERSION:-} == 1 ]]; then
+  stable='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(\.dev[0-9]+)?$'
+fi
+if [[ ! $version =~ $stable || $version == 0.0.0 ]]; then
   echo "Expected an exact stable Go1 release version, got '$version'." >&2
   exit 1
 fi

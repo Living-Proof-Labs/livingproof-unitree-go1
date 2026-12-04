@@ -57,11 +57,15 @@ jobs:
           path: source
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c
+      # Only the shared metadata check below needs uv on the runner. The archives themselves are
+      # installed and run in the shared Living Proof image.
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
-          python-version: '3.12.16'
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libosmesa6
-      - run: python -m pip install uv==0.13.6
+          version: '0.13.10'
+      - name: Match mounted checkout ownership
+        run: |
+          echo "LOCAL_UID=$(id -u)" >> "$GITHUB_ENV"
+          echo "LOCAL_GID=$(id -g)" >> "$GITHUB_ENV"
       - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/check-pypi-metadata@179c230099dc0a8516802ca2fd67f466c2a05818 # v9.18.5
         with:
           packages-dir: pypi-dist/
@@ -73,7 +77,8 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git -C source rev-parse HEAD)" = "$SOURCE_SHA"
-          bash tools/check_python_distributions.sh source pypi-dist "${RELEASE_TAG#v}"
+          docker compose run --rm packaging \
+            bash tools/check_python_distributions.sh source pypi-dist "${RELEASE_TAG#v}"
           cd pypi-dist
           printf '%s\n' "$EXPECTED_CHECKSUMS" | sha256sum --check --strict
       - id: retain
