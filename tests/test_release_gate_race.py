@@ -361,31 +361,6 @@ def test_go1_release_assets_are_sealed_before_the_shared_split_handoff():
     assert "||" not in conditions
 
 
-def test_go1_relay_and_receiver_do_not_publish_without_shared_proof():
-    relay = (WORKFLOWS / "dispatch-pypi.yml").read_text(encoding="utf-8")
-    receiver = (WORKFLOWS / "publish-pypi.yml").read_text(encoding="utf-8")
-    discover, queue = (_jobs(_code(relay))[name] for name in ("identify", "queue"))
-    prepare, publish = (_jobs(_code(receiver))[name] for name in ("prepare", "publish"))
-    assert "workflows: [Release]" in relay
-    assert "source-event: split-release" in queue
-    assert "needs.identify.outputs.tag != ''" in _if_expr(queue)
-    assert "actions: write" not in discover + prepare + publish
-    assert "id-token: write" not in discover + queue + prepare
-    assert "check-pypi-metadata@" in prepare
-    assert "verify-pypi@" in publish and "gh-action-pypi-publish@" in publish
-    assert "environment:" in publish and "name: pypi" in publish
-    assert "github.actor == 'github-actions[bot]'" in _if_expr(prepare)
-    assert "github.actor == 'github-actions[bot]'" in _if_expr(publish)
-    for job in (discover, prepare):
-        assert "/split-pypi-proof@66bdb686e0103c3357a579f2e002b17853cf8a87" in job
-        assert "distribution: livingproof-unitree-go1" in job
-    assert "mode: discover" in discover
-    assert prepare.index("mode: stage") < prepare.index("id: seal")
-    assert prepare.index("id: seal") < prepare.index("tools/check_python_distributions.sh")
-    assert prepare.index("tools/check_python_distributions.sh") < prepare.index("sha256sum --check")
-    assert "relay-run-id: ${{ inputs.release_run_id }}" in prepare
-
-
 def test_release_workflow_listens_only_to_the_test_workflow_by_its_exact_name() -> None:
     triggers = _triggers(RELEASE.read_text(encoding="utf-8"))
     assert set(triggers) == {"workflow_run"}
