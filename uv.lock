@@ -173,7 +173,7 @@ wheels = [
 
 [[package]]
 name = "livingproof-sim-mujoco"
-version = "3.10.29"
+version = "3.10.31"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jsonschema" },
@@ -184,9 +184,9 @@ dependencies = [
     { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "onnxruntime" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2f/93/64bfe1b910e6ff1129b5bec34c669f223c257195ac52ab7f567ccadf983e/livingproof_sim_mujoco-3.10.29.tar.gz", hash = "sha256:3f482c17373669494b89d649a71c845832f83893bb1c2d9ada0c50ff192a6fb6", size = 505502, upload-time = "2026-12-05T07:01:35.987Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/12/8a/ee54e9320faa6d2fef8870d017d3252ca40f335adec01c70de82113a4e11/livingproof_sim_mujoco-3.10.31.tar.gz", hash = "sha256:56fb6b5445987dde1212e68b77fcae111abf33456943ead92ea77baf81bb9254", size = 505515, upload-time = "2026-12-05T15:50:18.349Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b1/2b/243835435975808c6e4786a4871d512e498c0201c978746bd4347b9dcfee/livingproof_sim_mujoco-3.10.29-py3-none-any.whl", hash = "sha256:fd5a619b56688086ad91089208f1ba83d73ed88728953c9c083d2156123a3ba1", size = 120876, upload-time = "2026-12-05T07:01:34.886Z" },
+    { url = "https://files.pythonhosted.org/packages/ea/28/3aebab7aec89dbe286f41b8763cd9a0bb402a920639a01f86a40a5cac963/livingproof_sim_mujoco-3.10.31-py3-none-any.whl", hash = "sha256:b6c8fd5f71d880cc06bf3299d78a6222ae2f6db6809a0ebc3d68aad2796128b4", size = 120878, upload-time = "2026-12-05T15:50:16.839Z" },
 ]
 
 [package.optional-dependencies]
