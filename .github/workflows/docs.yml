@@ -188,13 +188,22 @@ jobs:
           test "$kind" = commit
           test "$sha" = "$GITHUB_SHA"
       - name: Require current main inside deployment lock
+        id: freshness
         env:
           GH_TOKEN: ${{ github.token }}
           CANDIDATE: ${{ github.sha }}
         run: |
           current=$(gh api repos/Living-Proof-Labs/livingproof-unitree-go1/git/ref/heads/main --jq .object.sha)
-          test "$current" = "$CANDIDATE"
+          [[ "$current" =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid current main SHA; refusing deployment" >&2; exit 1; }
+          if test "$current" = "$CANDIDATE"; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+            echo "Deployment revision matches current main"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "Skipped stale deployment: workflow revision is no longer main" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Deploy verified manual
+        if: steps.freshness.outputs.current == 'true'
         id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
         with:

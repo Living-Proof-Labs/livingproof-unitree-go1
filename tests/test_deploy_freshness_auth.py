@@ -29,6 +29,7 @@ DIRECT_HTTP = re.compile(
 )
 GH_API = re.compile(r"\bgh\s+api\b")
 EXPECTED_SHA = "a" * 40
+STALE_MESSAGE = "Skipped stale deployment: workflow revision is no longer main"
 BLOCK_SCALARS = {"|", ">", "|-", ">-", "|+", ">+"}
 
 UNAUTHENTICATED = """\
@@ -481,6 +482,8 @@ def _run_guard(
             "MOCK_EXIT": str(api_exit),
             "MOCK_ARGS": str(tmp_path / "args"),
             "MOCK_TOKEN": str(tmp_path / "token"),
+            "GITHUB_OUTPUT": str(tmp_path / "output"),
+            "GITHUB_STEP_SUMMARY": str(tmp_path / "summary"),
         },
         capture_output=True,
         text=True,
@@ -492,16 +495,24 @@ def _run_guard(
     ("remote_sha", "api_exit", "expected_code"),
     [
         (EXPECTED_SHA, 0, 0),
-        ("b" * 40, 0, 1),
+        ("b" * 40, 0, 0),
         ("", 0, 1),
         (EXPECTED_SHA, 1, 1),
     ],
 )
-def test_deploy_guard_still_aborts_when_main_moved_or_the_read_fails(
+def test_deploy_guard_skips_stale_but_fails_invalid_or_failed_reads(
     tmp_path: Path, remote_sha: str, api_exit: int, expected_code: int
 ):
     result = _run_guard(tmp_path, remote_sha=remote_sha, api_exit=api_exit)
     assert result.returncode == expected_code, result.stderr
+    output = tmp_path / "output"
+    if expected_code == 0:
+        fresh = remote_sha == EXPECTED_SHA
+        assert output.read_text(encoding="utf-8") == f"current={str(fresh).lower()}\n"
+        if not fresh:
+            assert STALE_MESSAGE in (tmp_path / "summary").read_text(encoding="utf-8")
+    else:
+        assert not output.exists()
     assert "workflow-token" not in result.stdout
     assert "workflow-token" not in result.stderr
     assert (tmp_path / "token").read_text(encoding="utf-8") == "workflow-token\n"
