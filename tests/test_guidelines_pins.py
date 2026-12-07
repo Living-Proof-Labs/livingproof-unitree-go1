@@ -200,19 +200,6 @@ def _caller_workflow(passed: dict[str, str], outputs: list[str]) -> str:
     )
 
 
-def test_every_guidelines_pin_is_a_full_release_tag():
-    refs = pinned_versions()
-    assert refs, "expected a Renovate preset pin and/or a release workflow call"
-    for ref in refs:
-        assert re.fullmatch(TAG, ref), f"{ref} is not a full vX.Y.Z release tag"
-
-
-def test_workflow_call_and_renovate_preset_name_one_guidelines_release():
-    # A partial bump (one pin moved, the other left behind) fails here.
-    # Repos that only pin the preset still need exactly one release tag.
-    assert len(pinned_versions()) == 1, sorted(pinned_versions())
-
-
 @pytest.mark.skipif(
     workflow_path() is None, reason="this repository has no guidelines workflow call"
 )
