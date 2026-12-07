@@ -61,7 +61,7 @@ jobs:
       # installed and run in the shared Living Proof image.
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
-          version: '0.13.10'
+          version: '0.13.13'
       - name: Match mounted checkout ownership
         run: |
           echo "LOCAL_UID=$(id -u)" >> "$GITHUB_ENV"
