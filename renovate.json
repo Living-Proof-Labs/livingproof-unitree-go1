@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "github>Living-Proof-Labs/collaboration-guidelines:renovate-batching/leaves#v9.21.0"
+    "github>Living-Proof-Labs/collaboration-guidelines:renovate-batching/leaves#v9.22.1"
   ],
   "enabledManagers": ["renovate-config", 
     "github-actions",
@@ -17,7 +17,7 @@
       "description": "numpy 2.5+ requires Python >=3.12; keep the python_version < '3.12' line on 2.4.x.",
       "matchManagers": ["pep621"],
       "matchPackageNames": ["numpy"],
-      "matchCurrentValue": "/^==2\\.4\\./",
+      "matchCurrentValue": "/^>=2\\.4\\./",
       "allowedVersions": "<2.5"
     }
   ]

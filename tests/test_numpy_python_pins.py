@@ -2,10 +2,11 @@
 """Numpy stays forked at Python 3.12, without freezing the exact releases.
 
 Python below 3.12 stays on a numpy older than 2.5. Python 3.12 and newer stays
-on at least 2.5.4. pyproject, the lock's requires-dist, the locked numpy for
-that fork, and the installed numpy name the same version. Renovate may move the
-2.4 line inside 2.4.x, and may raise the 3.12 line from 2.5.4, without making
-this test fail.
+on at least 2.5.4. pyproject and the lock's requires-dist declare the same
+floor, which is the true minimum and never has to equal the lock. The locked
+numpy for that fork is at or above the floor and inside the fork's bound, and
+the installed numpy is the locked one. Renovate may move the lock inside 2.4.x,
+and may raise the 3.12 lock from 2.5.4, without making this test fail.
 """
 
 import json
@@ -35,7 +36,7 @@ RENOVATE_RULE = {
     ),
     "matchManagers": ["pep621"],
     "matchPackageNames": ["numpy"],
-    "matchCurrentValue": "/^==2\\.4\\./",
+    "matchCurrentValue": "/^>=2\\.4\\./",
     "allowedVersions": "<2.5",
 }
 _PYTHON_VERSION = re.compile(r"(?m)^[ \t]*python-version:\s*['\"]?([^'\"#\s]+)['\"]?\s*$")
@@ -63,10 +64,11 @@ def _fork_applies(markers: list[str] | None, env: dict[str, str]) -> bool:
     return any(Marker(marker).evaluate(env) for marker in markers)
 
 
-def _exact_version(specifier: str | SpecifierSet) -> str | None:
+def _declared_version(specifier: str | SpecifierSet) -> str | None:
+    """The version a single declared specifier names (the floor)."""
     parsed = specifier if isinstance(specifier, SpecifierSet) else SpecifierSet(specifier or "")
     specs = list(parsed)
-    if len(specs) == 1 and specs[0].operator == "==":
+    if len(specs) == 1:
         return specs[0].version
     return None
 
@@ -78,7 +80,7 @@ def _numpy_requirements(dependencies: list[str]) -> list[Requirement]:
 def _selected_versions(dependencies: list[str], python_full: str) -> list[str | None]:
     env = _environment(python_full)
     return [
-        _exact_version(req.specifier)
+        _declared_version(req.specifier)
         for req in _numpy_requirements(dependencies)
         if _applies(req.marker, env)
     ]
@@ -107,7 +109,7 @@ def numpy_pin_problems(
             continue
         version = pinned[0]
         required = [
-            _exact_version(item.get("specifier") or "")
+            _declared_version(item.get("specifier") or "")
             for item in declared
             if _applies(item.get("marker"), env)
         ]
@@ -118,9 +120,15 @@ def numpy_pin_problems(
             for pkg in distributions
             if _fork_applies(pkg.get("resolution-markers"), env)
         ]
-        if locked != [version]:
-            problems.append(f"{where} locked numpy is {locked}, pyproject pin is {version}")
-        parsed = Version(version)
+        if len(locked) != 1:
+            problems.append(f"{where} locked numpy is {locked}, expected exactly one")
+            continue
+        if Version(locked[0]) < Version(version):
+            problems.append(
+                f"{where} locked numpy {locked[0]} is below the pyproject floor {version}"
+            )
+        parsed = Version(locked[0])
+        version = locked[0]
         if Version(python_full) < PYTHON_CUT:
             if not parsed < BELOW_312_CEILING:
                 problems.append(f"{where} numpy {version} is not < {BELOW_312_CEILING}")
@@ -167,7 +175,37 @@ def test_each_python_gets_one_numpy_pin_and_sources_agree():
     pythons = _pythons_under_test()
     assert numpy_pin_problems(dependencies, packages, pythons) == []
     running = ".".join(str(part) for part in sys.version_info[:3])
-    assert numpy.__version__ == _selected_versions(dependencies, running)[0]
+    floor = _selected_versions(dependencies, running)[0]
+    env = _environment(running)
+    locked = [
+        pkg["version"]
+        for pkg in packages
+        if pkg.get("name") == "numpy"
+        and "version" in pkg
+        and _fork_applies(pkg.get("resolution-markers"), env)
+    ]
+    assert numpy.__version__ == locked[0]
+    assert Version(floor) <= Version(numpy.__version__)
+
+
+def _synthetic_lock(floor: str, locked: str) -> tuple[list[str], list[dict]]:
+    """One unmarked numpy floor and a lock that resolves ``locked`` for every Python."""
+    packages = [
+        {"name": "numpy", "version": locked},
+        {
+            "name": ROOT_PACKAGE,
+            "metadata": {"requires-dist": [{"name": "numpy", "specifier": f">={floor}"}]},
+        },
+    ]
+    return [f"numpy>={floor}"], packages
+
+
+def test_a_lock_above_its_floor_passes_and_one_below_is_refused():
+    """The floor is a minimum: a newer lock is fine, a lock under the floor is not."""
+    python = ("3.12.0",)
+    assert numpy_pin_problems(*_synthetic_lock("2.5.4", "2.5.9"), python) == []
+    problems = numpy_pin_problems(*_synthetic_lock("2.5.4", "2.5.3"), python)
+    assert any("below the pyproject floor 2.5.4" in problem for problem in problems), problems
 
 
 def test_renovate_keeps_the_python_below_312_numpy_line_on_2_4():
@@ -178,7 +216,8 @@ def test_renovate_keeps_the_python_below_312_numpy_line_on_2_4():
 def test_single_pin_of_the_older_lock_fork_downgrades_python_312():
     """The pin Vera rejected, built from this lock's own fork versions.
 
-    One ``numpy==<the Python < 3.12 lock version>`` with no marker resolves that
+    One ``numpy>=<the Python < 3.12 lock version>`` locked at that version, with no marker,
+    resolves that
     older release on Python >= 3.12. The lock's Python >= 3.12 release meets the
     floor; the collapsed pin does not.
     """
@@ -190,10 +229,10 @@ def test_single_pin_of_the_older_lock_fork_downgrades_python_312():
         {"name": "numpy", "version": below},
         {
             "name": ROOT_PACKAGE,
-            "metadata": {"requires-dist": [{"name": "numpy", "specifier": f"=={below}"}]},
+            "metadata": {"requires-dist": [{"name": "numpy", "specifier": f">={below}"}]},
         },
     ]
-    problems = numpy_pin_problems([f"numpy=={below}"], packages, CHECKED_PYTHONS)
+    problems = numpy_pin_problems([f"numpy>={below}"], packages, CHECKED_PYTHONS)
     assert not any(problem.startswith("Python 3.11.0") for problem in problems)
     downgraded = [
         problem
