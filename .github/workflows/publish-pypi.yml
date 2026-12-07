@@ -35,7 +35,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Stage only the authenticated original release bytes
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/split-pypi-proof@83fb4b1bdec74c7dd1eeaa8bfb14a0afc12593ca # v9.22.1
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/split-pypi-proof@ab3dcbdc1a53183621628af0f1341847e798c158 # v9.22.2
         with:
           mode: stage
           distribution: livingproof-unitree-go1
@@ -66,7 +66,7 @@ jobs:
         run: |
           echo "LOCAL_UID=$(id -u)" >> "$GITHUB_ENV"
           echo "LOCAL_GID=$(id -g)" >> "$GITHUB_ENV"
-      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/check-pypi-metadata@83fb4b1bdec74c7dd1eeaa8bfb14a0afc12593ca # v9.22.1
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/check-pypi-metadata@ab3dcbdc1a53183621628af0f1341847e798c158 # v9.22.2
         with:
           packages-dir: pypi-dist/
       - name: Clean-install both original distributions on the tagged lock
@@ -109,7 +109,7 @@ jobs:
           artifact-ids: ${{ needs.prepare.outputs.artifact-id }}
           path: pypi-dist/
           merge-multiple: true
-      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@83fb4b1bdec74c7dd1eeaa8bfb14a0afc12593ca # v9.22.1
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@ab3dcbdc1a53183621628af0f1341847e798c158 # v9.22.2
         with:
           checksums: ${{ needs.prepare.outputs.checksums }}
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
