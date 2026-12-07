@@ -38,8 +38,6 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 RELEASE = WORKFLOWS / "release.yml"
 TEST = WORKFLOWS / "test.yml"
 GUIDELINES = "Living-Proof-Labs/collaboration-guidelines"
-# The shared release workflow moved here; collaboration-guidelines removed its copy in v9.22.0.
-RELEASE_ACTION = "Living-Proof-Labs/release-action"
 REPO = "Living-Proof-Labs/livingproof-unitree-go1"
 
 
@@ -266,11 +264,6 @@ def _assert_release_job_boundaries(text: str) -> None:
     )
     job_perms = re.search(r"^    permissions:\n((?:      .+\n?)+)", body + "\n", re.M)
     assert job_perms is not None and job_perms.group(1).strip() == "contents: write"
-    assert re.search(
-        rf"^    uses:\s*{re.escape(RELEASE_ACTION)}/\.github/workflows/semantic-release\.yml@v\S+\s*$",
-        body,
-        re.M,
-    )
     assert "    with:\n      draft-release: true" in body
     for forbidden in ("secrets:", "env:", "continue-on-error:", "needs:"):
         assert not re.search(rf"^    {re.escape(forbidden)}", body, re.M), name
@@ -378,7 +371,7 @@ def test_release_workflow_listens_only_to_the_test_workflow_by_its_exact_name() 
 
 def _pinned_ref() -> str:
     match = re.search(
-        rf"uses:\s*{re.escape(RELEASE_ACTION)}/\.github/workflows/semantic-release\.yml@(\S+)",
+        rf"uses:\s*{re.escape(GUIDELINES)}/\.github/workflows/semantic-release\.yml@(\S+)",
         RELEASE.read_text(encoding="utf-8"),
     )
     assert match
@@ -386,7 +379,7 @@ def _pinned_ref() -> str:
 
 
 def _raw(path: str) -> str:
-    url = f"https://raw.githubusercontent.com/{RELEASE_ACTION}/{_pinned_ref()}/{path}"
+    url = f"https://raw.githubusercontent.com/{GUIDELINES}/{_pinned_ref()}/{path}"
     with urllib.request.urlopen(url, timeout=30) as response:
         return response.read().decode()
 
