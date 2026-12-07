@@ -299,20 +299,25 @@ else:
                     result.returncode == 0, case in ["exact", "annotated"], result.stderr
                 )
 
-    def test_final_main_check_rejects_advanced_main(self):
+    def test_final_main_check_skips_advanced_main(self):
         with tempfile.TemporaryDirectory() as tmp:
             gh = Path(tmp) / "gh"
             gh.write_text('#!/bin/sh\nprintf "%s\\n" "$REMOTE_MAIN"\n')
             gh.chmod(0o755)
-            for sha in ["a" * 40, "b" * 40, ""]:
+            for sha, current in [("a" * 40, "true"), ("b" * 40, "false"), ("", None)]:
+                output = Path(tmp) / f"output-{current}"
                 result = run(
                     step("Require current main inside deployment lock")["run"],
                     tmp,
                     PATH=tmp + ":" + os.environ["PATH"],
                     REMOTE_MAIN=sha,
                     CANDIDATE="a" * 40,
+                    GITHUB_OUTPUT=str(output),
+                    GITHUB_STEP_SUMMARY=str(Path(tmp) / "summary"),
                 )
-                self.assertEqual(result.returncode == 0, sha == "a" * 40)
+                self.assertEqual(result.returncode == 0, current is not None, result.stderr)
+                if current is not None:
+                    self.assertEqual(output.read_text(), f"current={current}\n")
 
 
 if __name__ == "__main__":
