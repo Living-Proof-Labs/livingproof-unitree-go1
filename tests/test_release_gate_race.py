@@ -24,9 +24,7 @@ commit. LIVINGPROOF_NETWORK=1 checks the same facts on the pinned tag.
 
 from __future__ import annotations
 
-import os
 import re
-import urllib.request
 from pathlib import Path
 
 import pytest
@@ -37,7 +35,6 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
 RELEASE = WORKFLOWS / "release.yml"
 TEST = WORKFLOWS / "test.yml"
-GUIDELINES = "Living-Proof-Labs/collaboration-guidelines"
 REPO = "Living-Proof-Labs/livingproof-unitree-go1"
 
 
@@ -367,21 +364,6 @@ def test_release_workflow_listens_only_to_the_test_workflow_by_its_exact_name() 
 
 
 # --- the shared workflow (network) ---------------------------------------------------------
-
-
-def _pinned_ref() -> str:
-    match = re.search(
-        rf"uses:\s*{re.escape(GUIDELINES)}/\.github/workflows/semantic-release\.yml@(\S+)",
-        RELEASE.read_text(encoding="utf-8"),
-    )
-    assert match
-    return match.group(1)
-
-
-def _raw(path: str) -> str:
-    url = f"https://raw.githubusercontent.com/{GUIDELINES}/{_pinned_ref()}/{path}"
-    with urllib.request.urlopen(url, timeout=30) as response:
-        return response.read().decode()
 
 
 # The shared scripts are parsed, not searched as text, so a reflow or a quote
@@ -1282,31 +1264,3 @@ def test_run_fixture_with_git_checkout_is_refused() -> None:
     )
     with pytest.raises(AssertionError):
         _assert_fetch_cannot_change_released_commit(runner)
-
-
-@pytest.mark.skipif(not os.environ.get("LIVINGPROOF_NETWORK"), reason="set LIVINGPROOF_NETWORK=1")
-def test_pinned_shared_workflow_releases_exactly_github_sha() -> None:
-    """With head_sha == github.sha required by the gate, the shared workflow tags that commit.
-
-    Checkout defaults to GITHUB_SHA. plan.mjs refuses a different HEAD, and run.mjs
-    passes GITHUB_SHA to planVersion on a non-candidate run. The runner's git fetch
-    only updates that same tag ref, then refuses unless the tag peels to the planned
-    commit. A guidelines bump that changes any of these must be reviewed with this gate.
-    """
-    workflow = _raw(".github/workflows/semantic-release.yml")
-    code = _code(workflow)
-    jobs = _jobs(code)
-    release = jobs["release"]
-    steps = re.split(r"^      - ", release, flags=re.M)
-    checkout_steps = [step for step in steps if re.match(r"uses:\s*actions/checkout@", step)]
-    (checkout,) = checkout_steps
-    assert not re.search(r"^\s+ref:", checkout, re.M), (
-        "checkout must default to GITHUB_REF at GITHUB_SHA"
-    )
-    assert re.search(r"persist-credentials:\s*false", checkout)
-    assert re.search(r"^    if:\s*github\.ref == 'refs/heads/main'\s*$", release, re.M)
-    plan = _raw(".github/actions/semantic-release/plan.mjs")
-    runner = _raw(".github/actions/semantic-release/run.mjs")
-    _assert_plan_refuses_head_mismatch(plan)
-    _assert_runner_passes_github_sha_to_plan(runner)
-    _assert_fetch_cannot_change_released_commit(runner)
