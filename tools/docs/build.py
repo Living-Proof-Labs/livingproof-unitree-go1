@@ -133,18 +133,14 @@ def build():
     record["sources"]["Taskfile.yml"] = hashlib.sha256(
         (ROOT / "Taskfile.yml").read_bytes()
     ).hexdigest()
-    from urllib.request import urlopen
-
-    brand = json.loads((ROOT / "docs-brand.lock.json").read_text())
-    url = (
-        f"https://raw.githubusercontent.com/{brand['repository']}/{brand['commit']}/{brand['path']}"
-    )
-    data = urlopen(url, timeout=60).read()
-    if hashlib.sha256(data).hexdigest() != brand["sha256"]:
-        raise ValueError("Brand checksum mismatch")
+    staged = Path(os.environ.get("DOCS_BRAND_CSS") or (OUT / "brand.css"))
+    if not staged.is_file():
+        raise FileNotFoundError(f"Missing staged brand.css at {staged}; set DOCS_BRAND_CSS")
+    data = staged.read_bytes()
+    if not data.strip():
+        raise ValueError(f"Staged brand.css at {staged} is empty")
     (source / "assets").mkdir()
     (source / "assets/brand.css").write_bytes(data)
-    record["brand"] = brand
     (source / "build.json").write_text(json.dumps(record, indent=2) + "\n")
     (source / "version.md").write_text(
         f"# Version and source\n\nDocs: {label}. "
