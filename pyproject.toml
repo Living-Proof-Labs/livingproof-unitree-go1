@@ -10,7 +10,7 @@ dependencies = [
     "numpy>=2.4.6; python_version < '3.12'",
     "numpy>=2.5.4; python_version >= '3.12'",
     "imageio[ffmpeg]>=2.38.2",
-    "livingproof-sim-mujoco[media]>=3.10.2",
+    "livingproof-sim-mujoco[media]>=3.10.2,<4",
     "jsonschema>=4.26.0",
     "referencing>=0.37.0",
 ]
