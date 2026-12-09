@@ -21,7 +21,8 @@ NAME = "livingproof-sim-mujoco"
 def test_pyproject_lock_and_installed_release_agree_on_registry_v3():
     manifest = tomllib.loads((ROOT / "pyproject.toml").read_text())
     (requirement,) = [x for x in manifest["project"]["dependencies"] if x.startswith(NAME)]
-    floor = re.fullmatch(r"livingproof-sim-mujoco\[media\]>=(3\.\d+\.\d+)", requirement)
+    # The <4 cap keeps v4, which drops the robot and media code (sim-mujoco #380), out.
+    floor = re.fullmatch(r"livingproof-sim-mujoco\[media\]>=(3\.\d+\.\d+),<4", requirement)
     assert floor, requirement
     assert NAME not in manifest.get("tool", {}).get("uv", {}).get("sources", {})
     lock = tomllib.loads((ROOT / "uv.lock").read_text())
