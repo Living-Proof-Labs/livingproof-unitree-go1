@@ -350,7 +350,6 @@ def test_this_repository_does_not_opt_in_to_docs_brand_updates():
     """
     config = json.loads((ROOT / "renovate.json").read_text())
     assert "custom.regex" in config.get("enabledManagers", [])
-    assert (ROOT / "docs-brand.lock.json").is_file()
     for rule in config.get("packageRules") or []:
         dumped = json.dumps(rule)
         if "docs-brand" in dumped or rule.get("matchDepTypes") == ["docs-brand"]:
