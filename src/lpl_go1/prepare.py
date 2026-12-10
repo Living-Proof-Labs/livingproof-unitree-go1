@@ -8,9 +8,7 @@ import site
 import stat
 import sysconfig
 
-from livingproof_sim_mujoco import pins
-
-from lpl_go1 import BUNDLED_DATA, ROOT
+from lpl_go1 import BUNDLED_DATA, ROOT, pins
 
 
 def _check_path(path: Path, *, directory: bool) -> bool:

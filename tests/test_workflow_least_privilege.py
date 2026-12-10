@@ -39,7 +39,8 @@ def test_every_action_is_pinned_to_a_full_commit():
     uses = re.findall(r"^\s*-?\s*uses:\s*(\S+)", code, re.M)
     assert uses
     for ref in uses:
-        assert re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40}", ref), ref
+        # owner/repo@sha, or owner/repo/path@sha for an action inside a repository.
+        assert re.fullmatch(r"[\w.-]+/[\w.-]+(?:/[\w./-]+)?@[0-9a-f]{40}", ref), ref
     # Steps only: no reusable workflow call at job level.
     assert not re.search(r"^  [\w-]+:\n(?:    .*\n)*?    uses:", code + "\n", re.M)
 

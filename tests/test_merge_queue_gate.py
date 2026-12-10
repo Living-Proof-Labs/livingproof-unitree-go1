@@ -17,8 +17,9 @@ class MergeQueueGateTests(unittest.TestCase):
         gate = text.split("  verification-gate:\n", 1)[1]
         self.assertIn("    name: Robot verification gate\n", gate)
         self.assertIn("    if: always()\n", gate)
-        self.assertIn("    needs: [test]\n", gate)
+        self.assertIn("    needs: [test, verify]\n", gate)
         self.assertIn("TEST_RESULT: ${{ needs.test.result }}", gate)
+        self.assertIn("VERIFY_RESULT: ${{ needs.verify.result }}", gate)
         self.assertNotIn("continue-on-error", text)
         self.assertNotIn("paths:", text)
         self.assertNotIn("paths-ignore:", text)
@@ -26,14 +27,21 @@ class MergeQueueGateTests(unittest.TestCase):
     def test_actual_gate_command_rejects_incomplete_results(self):
         gate = WORKFLOW.read_text().split("  verification-gate:\n", 1)[1]
         command = re.search(r"^        run: (.+)$", gate, re.M).group(1)
-        for result in ("success", "failure", "cancelled", "skipped", "neutral", "", "unknown"):
-            with self.subTest(result=result):
-                process = subprocess.run(
-                    ["bash", "-eu", "-c", command],
-                    env={**os.environ, "TEST_RESULT": result},
-                    check=False,
-                )
-                self.assertEqual(process.returncode == 0, result == "success")
+        results = ("success", "failure", "cancelled", "skipped", "neutral", "", "unknown")
+        for test_result in results:
+            for verify_result in results:
+                with self.subTest(test_result=test_result, verify_result=verify_result):
+                    process = subprocess.run(
+                        ["bash", "-eu", "-c", command],
+                        env={
+                            **os.environ,
+                            "TEST_RESULT": test_result,
+                            "VERIFY_RESULT": verify_result,
+                        },
+                        check=False,
+                    )
+                    expect = test_result == "success" and verify_result == "success"
+                    self.assertEqual(process.returncode == 0, expect)
 
 
 if __name__ == "__main__":

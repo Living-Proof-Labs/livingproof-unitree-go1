@@ -47,7 +47,14 @@ def _json_documents():
     ).stdout.split()
     paths = {ROOT / p for p in tracked} | set(ROOT.glob("*.json"))
     paths |= set((ROOT / "configurations").glob("*.json"))
-    return sorted(p for p in paths if p.is_file() and "tests/data" not in p.as_posix())
+    return sorted(
+        p
+        for p in paths
+        if p.is_file()
+        and "tests/data" not in p.as_posix()
+        # The verify job's trial document has a world key. The adapter documents do not.
+        and not p.relative_to(ROOT).as_posix().startswith("verifier/")
+    )
 
 
 def test_removed_files_stay_removed():

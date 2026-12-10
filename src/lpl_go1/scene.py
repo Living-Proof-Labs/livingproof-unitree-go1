@@ -4,6 +4,10 @@
 The Playground MJCF is loaded unchanged: its solver options and its feet-only collision
 pairs are not touched. This package does not add a world. livingproof-sim-mujoco v3
 supplies the world from its vendored release when evidence or stand runs with --lock.
+
+Mesh bytes are still supplied by base name, as Playground's asset map does. The menagerie
+group's dest in pins.json is the directory the robot file's relative mesh paths resolve
+to, which a path load (MjSpec.from_file) needs. This loader does not use that relative path.
 """
 
 from __future__ import annotations

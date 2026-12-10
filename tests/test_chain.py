@@ -49,7 +49,9 @@ def test_test_workflow_runs_on_pull_request():
     assert "uv run --no-sync ruff check ." in body
     assert "uv run --no-sync ruff format --check ." in body
     assert "uv run --no-sync pytest tests" in body
-    assert "upload" not in body and "secrets." not in body
+    assert "secrets." not in body
+    # The verify job uploads one results folder. No other upload step.
+    assert body.count("uses: actions/upload-artifact@") == 1
     docs = (ROOT / ".github/workflows/docs.yml").read_text()
     for action in (
         "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",

@@ -33,7 +33,7 @@ Living Proof Labs does not train or tune controllers. A robot is validated only 
 
 **Runner library.** `livingproof-sim-mujoco[media]` comes from PyPI. The manifest sets the compatibility floor and `uv.lock` records the exact installed version and its hashes. `Go1.initial_state(model, data, ctrl, spawn, *, start_offset=None)` places the exact nominal pose at a place the caller has added to the model. There is no seed and no noise. Its policy loop observes the current state (mj_step1, act, mj_step2) and has a configurable first tick.
 
-**Scene.** The scene is Playground's `scene_mjx_feetonly_flat_terrain.xml`, with its solver and feet-only collisions unchanged. The adapter does not add a world.
+**Scene.** The scene is Playground's `scene_mjx_feetonly_flat_terrain.xml`, with its solver and feet-only collisions unchanged. The adapter does not add a world. The menagerie meshes are fetched to `.cache/playground/mujoco_playground/mujoco_menagerie`, the directory `go1_mjx_feetonly.xml` names with its relative mesh paths, so the robot file compiles on its own.
 
 ## Tasks
 
