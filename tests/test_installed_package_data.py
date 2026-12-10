@@ -75,7 +75,8 @@ def test_installed_wheel_prepares_the_original_profiles_and_runs_the_controller(
     # The installed prepare command independently re-verifies those bytes in its own root.
     for group in json.loads((ROOT / "pins.json").read_bytes())["groups"].values():
         destination = Path(group["dest"])
-        shutil.copytree(ROOT / destination, data / destination)
+        # Menagerie lives under the playground dest, so the second copy meets an existing directory.
+        shutil.copytree(ROOT / destination, data / destination, dirs_exist_ok=True)
     run("-m", "lpl_go1.prepare")
     for name in PROFILES:
         assert (data / name).read_bytes() == (ROOT / name).read_bytes()

@@ -1,16 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Prepare a writable Go1 data directory and fetch the checksum-pinned assets."""
+"""Prepare a writable Go1 data directory and fetch the checksum-pinned assets.
+
+Downloads are created with ``tempfile.mkstemp``, which is mode 0600, and replacing
+the destination keeps that mode. The job image runs prepare as root and the verifier
+as the host user, so the prepared tree is then made readable and traversable by
+other users.
+"""
 
 import argparse
 import json
+import os
 from pathlib import Path
 import site
 import stat
 import sysconfig
 
-from livingproof_sim_mujoco import pins
-
-from lpl_go1 import BUNDLED_DATA, ROOT
+from lpl_go1 import BUNDLED_DATA, ROOT, pins
 
 
 def _check_path(path: Path, *, directory: bool) -> bool:
@@ -75,6 +80,30 @@ def _preflight(root: Path) -> list[tuple[Path, bytes]]:
     return pending
 
 
+def _share_runtime(root: Path) -> None:
+    """Let a user other than the one who prepared ``root`` read it.
+
+    Files gain world read. Directories gain world execute, so they can be
+    traversed. A directory that is already world-writable, such as the model
+    cache, stays writable.
+    """
+    root = Path(root)
+    if not root.is_dir():
+        return
+    for directory, _dirnames, filenames in os.walk(root, followlinks=False):
+        current = Path(directory)
+        if current.is_symlink():
+            continue
+        current.chmod(current.stat().st_mode | 0o755)
+        for name in filenames:
+            path = current / name
+            if path.is_symlink():
+                continue
+            mode = path.lstat().st_mode
+            if stat.S_ISREG(mode):
+                path.chmod(mode | 0o644)
+
+
 def prepare(root: Path = ROOT) -> None:
     if BUNDLED_DATA.is_dir():
         root = root.expanduser().absolute()
@@ -83,6 +112,7 @@ def prepare(root: Path = ROOT) -> None:
             with destination.open("xb") as output:
                 output.write(payload)
     pins.fetch(root)
+    _share_runtime(root)
 
 
 def main() -> int:

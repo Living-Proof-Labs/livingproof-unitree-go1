@@ -8,7 +8,9 @@ contains the search terms.
 
 manifest.json may declare support with the id walk-hallway. That declaration is
 not a selection, and tests/test_supported_scenarios.py checks it. The name search
-skips that test because the test names the ids.
+skips that test because the test names the ids. The verify job's trial document
+under verifier/ names hallway-open; tests/test_verify_job.py checks that document.
+The adapter still does not select a world.
 """
 
 import json
@@ -31,6 +33,8 @@ SKIP_NAME_SEARCH = {
     (ROOT / "tests/test_supported_scenarios.py").resolve(),
     # Runs the declared scenarios end to end, so it names their worlds (#40, 11b).
     (ROOT / "tests/test_route_drive.py").resolve(),
+    # The verify job's trial document names hallway-open. The adapter does not.
+    (ROOT / "tests/test_verify_job.py").resolve(),
 }
 DECLARED_ID = {
     "manifest.json": (
@@ -83,6 +87,9 @@ def test_scenario_and_world_names_stay_out_of_the_package():
         if path.resolve() in SKIP_NAME_SEARCH or _legacy(path):
             continue
         relative = path.relative_to(ROOT).as_posix()
+        # verifier/ is the trial the verify job runs, checked by tests/test_verify_job.py.
+        if relative.startswith("verifier/"):
+            continue
         if NAMES.search(path.name):
             offenders.append(relative)
             continue

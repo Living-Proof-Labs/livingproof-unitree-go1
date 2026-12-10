@@ -1,0 +1,13 @@
+{
+  "format": "livingproof-hallway-evidence/2.0.0",
+  "id": "unitree-go1-playground-mujoco-hallway",
+  "plan": {
+    "trials": {
+      "count": 3
+    }
+  },
+  "trials": {
+    "count": 3,
+    "results": []
+  }
+}

@@ -51,13 +51,109 @@ jobs:
           version=${version#livingproof_unitree_go1-}
           docker compose run --rm -e GO1_ALLOW_DEVELOPMENT_VERSION=1 packaging \
             bash tools/check_python_distributions.sh . dist "$version"
+  verify:
+    name: Verify the Go1 robot
+    # Records one verifier run of the go1 robot (livingproof.robots) in MuJoCo through verify-action
+    # and uploads the results folder. The verifier reaches the robot and the simulator only by their
+    # registered names. The trial's world document lives in the verifier config this job passes; the
+    # robot package does not import a simulator. The pinned image locks verifier 11.5.0, which is
+    # before a world document, so the job image installs a released verifier at or above 11.6.0 and
+    # leaves the image's robot and simulator packages as they are. The job passes when a run is
+    # recorded, whatever its verdict.
+    # The host runs the actions and the image runs the livingproof command: a container job leaves
+    # github.action_path on the host, so verify-action cannot start in one.
+    # The image has the G1 runtime prepared and not the Go1 runtime. This step fetches the pinned
+    # Go1 files into /opt/livingproof-go1 and creates .cache/go1-model there.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0  # release tags, for the package version
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12.16'
+      - name: Build the Go1 wheel
+        run: python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/go1-wheel" .
+      # The robot wheel is added on top and does not replace the image's dependencies. The image
+      # locks verifier 11.5.0, so a released verifier at or above 11.6.0 is installed into this
+      # job image. Robot and simulator packages stay at the versions already in the image.
+      - name: Add the Go1 robot to the pinned Living Proof image
+        id: image
+        env:
+          BASE_IMAGE: ghcr.io/living-proof-labs/livingproof:5.0.0@sha256:aae292f3121d368f85d94419c6483379dd2b9921564883017e820007b2da24e7
+          IMAGE: livingproof-go1-verify:${{ github.sha }}
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/go1-wheel/Dockerfile" <<EOF
+          FROM $BASE_IMAGE
+          COPY *.whl /tmp/go1/
+          ENV LIVINGPROOF_GO1_DATA_ROOT=/opt/livingproof-go1
+          RUN pip install --no-deps --no-index /tmp/go1/*.whl \\
+           && python -c 'import importlib.metadata as m; names=("livingproof-robot", "livingproof-sim", "livingproof-sim-mujoco"); print("\\n".join(m.distribution(n).metadata["Name"] + "==" + m.distribution(n).version for n in names))' > /tmp/keep-robot-sim.txt \\
+           && pip install --upgrade-strategy only-if-needed -c /tmp/keep-robot-sim.txt 'livingproof-verifier>=11.6.0' \\
+           && python -m lpl_go1.prepare \\
+           && rm -rf /tmp/go1 /tmp/keep-robot-sim.txt \\
+           && mkdir -p "\$LIVINGPROOF_GO1_DATA_ROOT/.cache/go1-model" \\
+           && chmod 1777 "\$LIVINGPROOF_GO1_DATA_ROOT/.cache/go1-model"
+          EOF
+          docker build --tag "$IMAGE" "$RUNNER_TEMP/go1-wheel"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+      - name: Put the image command first on PATH
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@f5ddac0d002bef86f94f83893fa8473b0c2eb775 # v5.0.0
+        with:
+          step: setup-shim
+          image: ${{ steps.image.outputs.image }}
+      - name: Run verify-action with the go1 robot
+        id: verify
+        uses: Living-Proof-Labs/verify-action@1de127650a7ee23862e70c6fd5cdda26628f0601 # v1.3.0
+        with:
+          config: verifier/verifier.json
+          output: ${{ runner.temp }}/go1-verify-results
+          robot: go1
+          sim: mujoco
+      - name: Upload the results folder
+        id: upload
+        if: always() && steps.verify.outputs.run_id != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: go1-verify-results-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/go1-verify-results
+          if-no-files-found: error
+          retention-days: 14
+      - name: Require a recorded run
+        env:
+          RUN_ID: ${{ steps.verify.outputs.run_id }}
+          RUN_JSON: ${{ steps.verify.outputs.run_json }}
+          VERDICT: ${{ steps.verify.outputs.verdict }}
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+        run: |
+          set -eu
+          if [ -z "$RUN_ID" ] || [ -z "$RUN_JSON" ] || [ ! -s "$RUN_JSON" ]; then
+            echo "No recorded run: run_id='$RUN_ID' run_json='$RUN_JSON'" >&2
+            exit 1
+          fi
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            {
+              echo "### Go1 verification run"
+              echo
+              echo "- Robot: go1 (livingproof.robots)"
+              echo "- Simulator: mujoco"
+              echo "- Run id: $RUN_ID"
+              echo "- Verdict: $VERDICT (a recorded verdict is a result, not a gate)"
+              echo "- Results artifact: ${ARTIFACT_URL:-not uploaded}"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
   verification-gate:
     name: Robot verification gate
     if: always()
-    needs: [test]
+    needs: [test, verify]
     runs-on: ubuntu-24.04
     steps:
-      - name: Require the complete test matrix to pass
+      - name: Require the complete test matrix and a recorded Go1 run
         env:
           TEST_RESULT: ${{ needs.test.result }}
-        run: test "$TEST_RESULT" = success
+          VERIFY_RESULT: ${{ needs.verify.result }}
+        run: test "$TEST_RESULT" = success && test "$VERIFY_RESULT" = success

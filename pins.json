@@ -48,8 +48,8 @@
     "menagerie": {
       "repository": "google-deepmind/mujoco_menagerie",
       "commit": "1b86ece576591213e2b666ebf59508454200ca97",
-      "dest": ".cache/menagerie",
-      "note": "Go1 meshes (BSD-3-Clause, Unitree Robotics). The commit Playground pins in mjx_env.py; loaded through an asset map as Playground's go1 base.get_assets does.",
+      "dest": ".cache/playground/mujoco_playground/mujoco_menagerie",
+      "note": "Go1 meshes (BSD-3-Clause, Unitree Robotics). The commit Playground pins in mjx_env.py. go1_mjx_feetonly.xml names them ../../../../mujoco_menagerie/unitree_go1/assets/*.stl relative to the robot file, so this group lives where that path resolves. The legacy scene loader still reads the same files by base name.",
       "files": {
         "unitree_go1/LICENSE": {
           "sha256": "2b794acf1e250f5545ae5a47d81e5685ea5488ce077d1087ed8be5f81e9ba5c0",
