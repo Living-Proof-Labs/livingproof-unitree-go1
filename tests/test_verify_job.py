@@ -191,6 +191,38 @@ def test_the_config_and_descriptor_are_the_ones_the_job_runs():
     assert config["trial"]["name"] == "unitree-go1-playground-mujoco-hallway"
 
 
+_REPEAT_COUNT_FIELDS = (("plan", "trials", "count"), ("trials", "count"), ("trials", "results"))
+
+
+def _repeat_count_fields(document):
+    """The trial-count fields (g1#220) present in an evidence manifest, as dotted paths."""
+    present = []
+    for path in _REPEAT_COUNT_FIELDS:
+        node = document
+        for key in path:
+            node = node.get(key) if isinstance(node, dict) else None
+        if node is not None:
+            present.append(".".join(path))
+    return present
+
+
+def test_the_hallway_manifest_names_the_trial_and_declares_no_trial_count():
+    """The configured evidence manifest names its one trial and carries no repeat count.
+
+    ``plan.trials.count``, ``trials.count`` and the empty ``trials.results`` slot are
+    gone (Living-Proof-Labs/livingproof-unitree-g1#220). The verifier fills in the trial
+    it drove when it records the run, so the configured file only names the trial.
+    Putting any of them back fails.
+    """
+    config_path = ROOT / _verify_step()["with"]["config"]
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    manifest_path = config_path.parent / config["trial"]["evidence_manifest"]
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest["format"].startswith("livingproof-hallway-evidence/")
+    assert manifest["id"] == config["trial"]["name"]
+    assert _repeat_count_fields(manifest) == []
+
+
 def test_removing_the_world_document_fails_this_guard():
     """The trial points at a world document in this repo's verifier config."""
     config_path = ROOT / _verify_step()["with"]["config"]
