@@ -41,7 +41,10 @@ The test suite keeps a 100-tick regression of `control` against a committed refe
 uv sync && uv run pytest tests          # uv sync + tests (the session fetches and verifies every pin)
 uv run ruff check . && uv run ruff format --check .
 uv run pytest tests
+task prepare                            # fetch pinned assets into the writable runtime
 ```
+
+`task prepare` runs `python -m lpl_go1.prepare`.
 
 ## Prepare an installed package
 
