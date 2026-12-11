@@ -56,10 +56,11 @@ jobs:
     # Records one verifier run of the go1 robot (livingproof.robots) in MuJoCo through verify-action
     # and uploads the results folder. The verifier reaches the robot and the simulator only by their
     # registered names. The trial's world document lives in the verifier config this job passes; the
-    # robot package does not import a simulator. The pinned image locks verifier 11.5.0, which is
-    # before a world document, so the job image installs a released verifier at or above 11.6.0 and
-    # leaves the image's robot and simulator packages as they are. The job passes when a run is
-    # recorded, whatever its verdict.
+    # robot package does not import a simulator. The pinned image locks verifier 11.5.0 and Run
+    # Integrity 1.17.3, so the job image installs a released verifier at or above 13.0.0, which
+    # records the one named trial with a PASS, FAIL or ERROR outcome and no trial count, and Run
+    # Integrity at or above 3.0.1, which reads that trial. It leaves the image's robot and simulator
+    # packages as they are. The job passes when a run is recorded, whatever its verdict.
     # The host runs the actions and the image runs the livingproof command: a container job leaves
     # github.action_path on the host, so verify-action cannot start in one.
     # The image has the G1 runtime prepared and not the Go1 runtime. This step fetches the pinned
@@ -78,8 +79,9 @@ jobs:
       - name: Build the Go1 wheel
         run: python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/go1-wheel" .
       # The robot wheel is added on top and does not replace the image's dependencies. The image
-      # locks verifier 11.5.0, so a released verifier at or above 11.6.0 is installed into this
-      # job image. Robot and simulator packages stay at the versions already in the image.
+      # locks verifier 11.5.0 and Run Integrity 1.17.3, so a released verifier at or above 13.0.0
+      # and Run Integrity at or above 3.0.1 are installed into this job image. Robot and simulator
+      # packages stay at the versions already in the image.
       - name: Add the Go1 robot to the pinned Living Proof image
         id: image
         env:
@@ -93,7 +95,7 @@ jobs:
           ENV LIVINGPROOF_GO1_DATA_ROOT=/opt/livingproof-go1
           RUN pip install --no-deps --no-index /tmp/go1/*.whl \\
            && python -c 'import importlib.metadata as m; names=("livingproof-robot", "livingproof-sim", "livingproof-sim-mujoco"); print("\\n".join(m.distribution(n).metadata["Name"] + "==" + m.distribution(n).version for n in names))' > /tmp/keep-robot-sim.txt \\
-           && pip install --upgrade-strategy only-if-needed -c /tmp/keep-robot-sim.txt 'livingproof-verifier>=11.6.0,<12' \\
+           && pip install --upgrade-strategy only-if-needed -c /tmp/keep-robot-sim.txt 'livingproof-verifier>=13.0.0' 'livingproof-evaluator-run>=3.0.1' \\
            && python -m lpl_go1.prepare \\
            && rm -rf /tmp/go1 /tmp/keep-robot-sim.txt \\
            && mkdir -p "\$LIVINGPROOF_GO1_DATA_ROOT/.cache/go1-model" \\
