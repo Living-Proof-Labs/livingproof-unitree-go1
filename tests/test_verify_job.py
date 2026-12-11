@@ -178,6 +178,69 @@ def test_the_config_and_descriptor_are_the_ones_the_job_runs():
     assert config["trial"]["name"] == "unitree-go1-playground-mujoco-hallway"
 
 
+_HALLWAY_EVIDENCE_PREFIX = "livingproof-hallway-evidence/"
+_SKIP_TREE = {".git", ".venv", ".cache", "artifacts", "dist", "__pycache__", "node_modules"}
+
+
+def _nested_hallway_evidence(node):
+    found = []
+    if isinstance(node, dict):
+        fmt = node.get("format")
+        if isinstance(fmt, str) and fmt.startswith(_HALLWAY_EVIDENCE_PREFIX):
+            found.append(node)
+        for value in node.values():
+            found.extend(_nested_hallway_evidence(value))
+    elif isinstance(node, list):
+        for item in node:
+            found.extend(_nested_hallway_evidence(item))
+    return found
+
+
+def _hallway_evidence_documents():
+    """Hallway-evidence documents in the tree, including one nested in a report."""
+    documents = {}
+    for path in ROOT.rglob("*.json"):
+        if any(part in _SKIP_TREE for part in path.relative_to(ROOT).parts):
+            continue
+        try:
+            parsed = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError):
+            continue
+        found = _nested_hallway_evidence(parsed)
+        if found:
+            documents[path.resolve()] = found
+    return documents
+
+
+def _assert_no_repeat_count(document, where):
+    plan = document.get("plan")
+    if isinstance(plan, dict):
+        plan_trials = plan.get("trials")
+        if isinstance(plan_trials, dict):
+            assert "count" not in plan_trials, f"{where} plan.trials.count"
+    trials = document.get("trials")
+    if isinstance(trials, dict):
+        assert "count" not in trials, f"{where} trials.count"
+        assert "results" not in trials, f"{where} trials.results"
+
+
+def test_restoring_a_trial_count_fails_this_guard():
+    """The configured hallway manifest names the trial and declares no repeats.
+
+    ``plan.trials.count``, ``trials.count`` and a ``trials.results`` slot are the
+    repeat count. Putting any of them back fails.
+    """
+    config_path = ROOT / _verify_step()["with"]["config"]
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    manifest_path = (config_path.parent / config["trial"]["evidence_manifest"]).resolve()
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest["id"] == config["trial"]["name"]
+    _assert_no_repeat_count(manifest, manifest_path.relative_to(ROOT))
+    for path, found in _hallway_evidence_documents().items():
+        for document in found:
+            _assert_no_repeat_count(document, path.relative_to(ROOT))
+
+
 def test_removing_the_world_document_fails_this_guard():
     """The trial points at a world document in this repo's verifier config."""
     config_path = ROOT / _verify_step()["with"]["config"]
