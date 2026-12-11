@@ -93,7 +93,7 @@ jobs:
           ENV LIVINGPROOF_GO1_DATA_ROOT=/opt/livingproof-go1
           RUN pip install --no-deps --no-index /tmp/go1/*.whl \\
            && python -c 'import importlib.metadata as m; names=("livingproof-robot", "livingproof-sim", "livingproof-sim-mujoco"); print("\\n".join(m.distribution(n).metadata["Name"] + "==" + m.distribution(n).version for n in names))' > /tmp/keep-robot-sim.txt \\
-           && pip install --upgrade-strategy only-if-needed -c /tmp/keep-robot-sim.txt 'livingproof-verifier>=11.6.0' \\
+           && pip install --upgrade-strategy only-if-needed -c /tmp/keep-robot-sim.txt 'livingproof-verifier>=11.6.0,<12' \\
            && python -m lpl_go1.prepare \\
            && rm -rf /tmp/go1 /tmp/keep-robot-sim.txt \\
            && mkdir -p "\$LIVINGPROOF_GO1_DATA_ROOT/.cache/go1-model" \\
