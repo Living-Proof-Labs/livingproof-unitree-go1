@@ -119,6 +119,19 @@ def test_the_job_installs_a_verifier_new_enough_for_a_world_document():
         assert re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", run), name
 
 
+def test_the_job_keeps_the_verifier_below_12_until_run_integrity_reads_the_named_trial():
+    """Verifier 12 records one named trial instead of trial counts (verifier PR 62).
+
+    The released Run Integrity still needs ``trials.count``, so the job caps the
+    verifier below 12 until unitree-g1#220 lifts the cap with the manifest change.
+    """
+    run = _step("Add the Go1 robot to the pinned")["run"]
+    specs = re.findall(r"livingproof-verifier[^'\s]*", run)
+    assert specs
+    for spec in specs:
+        assert re.fullmatch(r"livingproof-verifier>=\d+\.\d+\.\d+,<12", spec), spec
+
+
 def test_the_image_command_comes_from_the_pinned_shim_before_verify_action_runs():
     shim = _step("Put the image command first on PATH")
     assert re.fullmatch(
