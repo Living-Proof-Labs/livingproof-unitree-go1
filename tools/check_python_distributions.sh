@@ -63,6 +63,27 @@ for name in ("configurations/playground.json", "manifest.json", "pins.json", "ro
     assert (BUNDLED_DATA / name).read_bytes() == (source / name).read_bytes(), name
 PY
     "$environment/bin/python" -m lpl_go1.prepare
-    "$environment/bin/python" -m lpl_go1.playground_reference --out "$work/reference-${filename##*.}.json"
+    "$environment/bin/python" - <<'PY'
+import math
+
+from lpl_go1.controller import joints
+from lpl_go1.robot import make_robot
+
+robot = make_robot()
+model = robot.model()
+sensors = {
+    "sensors": {
+        "local_linvel": [0.0, 0.0, 0.0],
+        "gyro": [0.0, 0.0, 0.0],
+        "orientation": [1.0, 0.0, 0.0, 0.0],
+    },
+    "joints": {name: {"position": 0.0, "velocity": 0.0} for name in joints()},
+}
+targets = robot.control(sensors, {"velocity_command": [0.2, 0.0, 0.0]})
+if list(targets) != list(model.actuators) or len(targets) != 12:
+    raise SystemExit(f"expected 12 actuator targets, got {list(targets)}")
+if not all(type(value) is float and math.isfinite(value) for value in targets.values()):
+    raise SystemExit("actuator targets must be finite floats")
+PY
   )
 done

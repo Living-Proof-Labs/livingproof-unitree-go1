@@ -11,7 +11,7 @@
     "sha256": "6fb708ddda5e800eae14ef1a9af52c415f905b8512871ca5100eed54ce71eb14"
   },
   "adapter": {
-    "entry_point": "lpl_go1.adapter:ROBOT",
+    "entry_point": "lpl_go1.robot:make_robot",
     "package": "livingproof-unitree-go1"
   },
   "configurations": [

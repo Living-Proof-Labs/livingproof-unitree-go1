@@ -323,10 +323,21 @@ def test_importing_the_robot_in_a_fresh_interpreter_loads_no_simulator_or_torch(
     assert json.loads(done.stdout.splitlines()[-1]) == []
 
 
-def test_mujoco_and_the_simulator_are_importable_in_this_environment():
-    """The fresh-interpreter check only means something where those packages exist."""
+def test_mujoco_is_installed_and_the_simulator_package_is_not():
+    """The fresh-interpreter check is meaningful for mujoco, which the tests compile with.
+
+    ``livingproof_sim_mujoco`` is not installed. A provider import of it fails the
+    fresh-interpreter check, and this check fails if the suite starts depending on it.
+    """
     done = subprocess.run(
-        [sys.executable, "-I", "-c", "import mujoco, livingproof_sim_mujoco"],
+        [
+            sys.executable,
+            "-I",
+            "-c",
+            "import importlib.util; "
+            "assert importlib.util.find_spec('mujoco') is not None; "
+            "assert importlib.util.find_spec('livingproof_sim_mujoco') is None",
+        ],
         capture_output=True,
         text=True,
     )
@@ -382,13 +393,6 @@ def test_livingproof_robot_floor_is_the_release_with_robotmodel():
 def test_onnxruntime_is_a_direct_floor_not_an_exact_pin():
     requirement = _requirement("onnxruntime")
     assert ">=" in requirement and "==" not in requirement
-
-
-def test_the_legacy_sim_mujoco_ceiling_stays():
-    requirement = _requirement("livingproof-sim-mujoco")
-    assert requirement.startswith("livingproof-sim-mujoco[media]>=")
-    assert requirement.endswith(",<4")
-    assert "==" not in requirement
 
 
 @pytest.mark.parametrize("module", ["pins", "policy"])

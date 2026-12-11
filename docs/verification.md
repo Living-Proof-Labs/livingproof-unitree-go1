@@ -21,9 +21,10 @@ Network access is needed for dependency installation and the immutable brand fet
 ## Evidence and limits
 
 The [Test workflow](https://github.com/Living-Proof-Labs/livingproof-unitree-go1/actions/workflows/test.yml)
-runs ruff and the full test suite on pull requests and on main. It does not
-select a world or a scenario. Those runs are owned by
-[livingproof-verification](https://github.com/Living-Proof-Labs/livingproof-verification).
+runs ruff, the full test suite, and `Verify the Go1 robot` on pull requests and
+on main. The verification gate requires the test job and that recorded MuJoCo
+run. The robot package does not select a world or a scenario. The world
+document for the recorded run lives under `verifier/`.
 This manual build does not run the robot, verify the README's simulation
 commands, or measure software coverage. No pass count or package-release
 identity is inferred from documentation CI.

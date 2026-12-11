@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The robot manifest declares the scenarios this adapter supports.
+"""The robot manifest declares the scenarios this package records support for.
 
 robot-capability-specs v2.3.0 (57317e6) puts that list on
-livingproof-robot-manifest/0.1. This package declares walk-hallway and walk-corner,
-which the adapter drives itself (``drive``, robot-capability-specs#40 step 11b). This file is excluded from the scenario-name search because
-it contains those ids.
+livingproof-robot-manifest/0.1. This file is excluded from the scenario-name
+search because it contains those ids. The provider does not drive them.
 """
 
 import hashlib
@@ -13,7 +12,7 @@ import json
 from jsonschema import Draft202012Validator
 
 from lpl_go1 import ROOT
-from livingproof_sim_mujoco.pins import local
+from lpl_go1.pins import local
 
 SPEC_COMMIT = "57317e617014a6df97bb7fba9d92a890af8d42e5"
 SCHEMA = "specs/robots/robot-manifest.schema.json"
@@ -52,17 +51,6 @@ def test_manifest_declares_walk_hallway_and_walk_corner():
                     "manifest does not match robot-manifest.schema.json: "
                     + "; ".join(e.message for e in errors[:5])
                 )
-            else:
-                from lpl_go1.profiles import manifest as load_manifest
-
-                loaded = load_manifest()
-                if loaded.get("scenarios") != [
-                    "walk-hallway",
-                    "walk-corner",
-                    "walk-corner-left",
-                    "walk-corner-right",
-                ]:
-                    problems.append(f"loader returned {loaded.get('scenarios')!r}")
     assert problems == []
 
 

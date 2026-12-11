@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The robot package keeps an adapter and configurations.
+"""The robot package registers ``go1`` and configurations.
 
 Integration pins live in livingproof-verification. This repository does not
 keep a verification lock, a repin task, or a scenario evidence entry point.
+The legacy MuJoCo adapter is not the entry point.
 """
 
 import importlib.util
@@ -12,16 +13,17 @@ from pathlib import Path
 
 import lpl_go1
 from lpl_go1 import ROOT
-from lpl_go1.adapter import ROBOT
+from lpl_go1.robot import Go1Robot
 
 
-def test_declared_adapter_resolves_to_the_robot_entry_point():
-    """The adapter is the robot entry point, not a verification or release pin."""
+def test_declared_provider_is_the_go1_entry_point():
+    """The robot loads by name. There is no legacy adapter table."""
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
-    adapter = pyproject["tool"]["livingproof"]["adapter"]
-    assert adapter == "lpl_go1.adapter:ROBOT"
-    module, attribute = adapter.split(":")
-    assert getattr(importlib.import_module(module), attribute) is ROBOT
+    assert pyproject["project"]["entry-points"]["livingproof.robots"] == {
+        "go1": "lpl_go1.robot:make_robot"
+    }
+    assert "livingproof" not in pyproject.get("tool", {})
+    assert importlib.import_module("lpl_go1.robot").make_robot is not None
 
 
 def test_there_is_no_verification_lock_or_evidence_entry_point():
@@ -72,13 +74,13 @@ def test_test_workflow_runs_on_pull_request():
 
 def test_robot_repository_does_no_grading():
     package = Path(lpl_go1.__file__).parent
-    assert not (package / "clearance.py").exists() and not (package / "stats.py").exists()
-    for name in ("evaluate", "grade", "compare", "interval", "world"):
-        assert not hasattr(ROBOT, name), name
+    for name in ("clearance.py", "stats.py", "adapter.py", "evidence.py", "scenario.py"):
+        assert not (package / name).exists(), name
+    for name in ("evaluate", "grade", "compare", "interval", "world", "drive"):
+        assert not hasattr(Go1Robot, name), name
 
 
-def test_ci_runs_through_the_adapter_without_repin_or_evidence_tasks():
-    assert ROBOT.root == ROOT and ROBOT.id == "unitree-go1"
+def test_ci_runs_the_provider_without_repin_or_evidence_tasks():
     taskfile = (ROOT / "Taskfile.yml").read_text()
     for generic in ("setup", "fetch", "check", "test", "evidence", "repin", "repin:check", "stand"):
         assert f"\n  {generic}:\n" not in taskfile, generic

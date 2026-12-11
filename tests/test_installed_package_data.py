@@ -82,11 +82,15 @@ def test_installed_wheel_prepares_the_original_profiles_and_runs_the_controller(
         assert (data / name).read_bytes() == (ROOT / name).read_bytes()
     result = run(
         "-c",
-        "from lpl_go1.adapter import ROBOT; from lpl_go1.playground_reference import compare; "
-        "assert ROBOT.robot()['id'] == 'unitree-go1'; "
-        "assert ROBOT.configuration('playground')['name'] == 'playground'; "
-        "assert ROBOT.runner_settings(); "
-        "assert compare(ticks=10)['bit_exact']",
+        "import math; from lpl_go1.controller import joints; from lpl_go1.robot import make_robot; "
+        "robot = make_robot(); model = robot.model(); "
+        "assert len(model.actuators) == 12; "
+        "sensors = {'sensors': {'local_linvel': [0.0, 0.0, 0.0], 'gyro': [0.0, 0.0, 0.0], "
+        "'orientation': [1.0, 0.0, 0.0, 0.0]}, 'joints': {name: {'position': 0.0, 'velocity': 0.0} "
+        "for name in joints()}}; "
+        "targets = robot.control(sensors, {'velocity_command': [0.2, 0.0, 0.0]}); "
+        "assert list(targets) == list(model.actuators); "
+        "assert all(type(value) is float and math.isfinite(value) for value in targets.values())",
     )
     assert result.returncode == 0
     assert not (site / "lpl_go1" / "_data" / ".cache").exists()

@@ -4,9 +4,7 @@ env:
   MUJOCO_GL: osmesa
   PYOPENGL_PLATFORM: osmesa
 tasks:
-  reference:
-    desc: Tick-by-tick match against Playground's play_go1_joystick.py loop (500 ticks)
-    cmds: [uv run python -m lpl_go1.playground_reference]
-  profile:measure:
-    desc: Measure robot width, length and mass from the pinned model (robot.json dimensions)
-    cmds: [uv run python -m lpl_go1.measure]
+  prepare:
+    desc: Prepare the writable Go1 runtime and fetch the pinned assets
+    cmds:
+      - uv run python -m lpl_go1.prepare

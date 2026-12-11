@@ -1,8 +1,9 @@
 # Unitree Go1
 
 This package connects a pinned Unitree Go1 model and MuJoCo Playground walking
-policy to Living Proof Labs simulation. It is the adapter and the configuration
-profiles. It does not select a world or a scenario. Start with the
+policy to Living Proof Labs simulation. The `go1` provider owns the model, the
+policy and the asset pins. It does not select a world or a scenario, and it
+does not import a simulator. Start with the
 [existing package guide](../README.md) for configuration, setup commands,
 and limitations.
 
