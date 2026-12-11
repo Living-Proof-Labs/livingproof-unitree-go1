@@ -89,9 +89,11 @@ def test_pins_hold_no_world_or_scenario_file_in_any_group():
     assert offenders == []
 
 
-def test_adapter_table_names_only_the_adapter():
+def test_the_legacy_adapter_table_stays_removed():
+    """``[tool.livingproof]`` was the 3.x adapter registration. The provider entry point replaced it."""
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    assert set(pyproject["tool"]["livingproof"]) == {"adapter"}
+    assert "livingproof" not in pyproject.get("tool", {})
+    assert "lpl_go1.adapter" not in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
 
 
 def test_taskfile_passes_no_world_or_scenario_and_runs_no_evidence_loop():
