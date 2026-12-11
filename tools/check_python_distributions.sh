@@ -46,7 +46,7 @@ for filename in "livingproof_unitree_go1-$version-py3-none-any.whl" "livingproof
     cd "$work"
     export LIVINGPROOF_GO1_DATA_ROOT="$work/data"
     "$environment/bin/python" - "$source" "$version" <<'PY'
-from importlib.metadata import distribution
+from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
 import sys
 
@@ -59,6 +59,13 @@ assert dist.version == expected, dist.version
 assert not any("@" in requirement.partition(";")[0] for requirement in dist.requires or ())
 assert Path(lpl_go1.__file__).resolve().is_relative_to(sys.prefix)
 assert lpl_go1.ROOT != source
+# The clean install has no simulator. mujoco may remain a dev test tool.
+for name in ("mujoco", "livingproof-sim", "livingproof-sim-mujoco"):
+    try:
+        distribution(name)
+    except PackageNotFoundError:
+        continue
+    raise SystemExit(f"{name} is installed")
 for name in ("configurations/playground.json", "manifest.json", "pins.json", "robot.json", "runner.json"):
     assert (BUNDLED_DATA / name).read_bytes() == (source / name).read_bytes(), name
 PY

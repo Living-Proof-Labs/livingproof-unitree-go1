@@ -4,7 +4,8 @@
 The ``go1`` provider owns the model, the policy and the asset pins. Physics and
 world translation stay with the simulator that loads the robot by name. These
 checks fail if the 3.x adapter, its helpers, or a ``livingproof-sim-mujoco``
-requirement come back.
+requirement come back. ``mujoco`` may remain a dev test tool. No check asserts
+an exact dependency version.
 """
 
 from __future__ import annotations
@@ -29,6 +30,8 @@ LEGACY_MODULES = (
     "playground_reference.py",
 )
 SIMULATOR = "livingproof-sim-mujoco"
+# Physics libraries stay off the robot runtime. mujoco may remain a dev test tool.
+SIMULATOR_ONLY = ("mujoco", "livingproof-sim", SIMULATOR)
 
 
 def _project() -> dict:
@@ -61,6 +64,26 @@ def test_the_simulator_is_not_a_project_dependency():
     lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
     locked = [package["name"] for package in lock["package"]]
     assert SIMULATOR not in locked
+
+
+def test_simulator_only_packages_stay_out_of_runtime_dependencies():
+    """mujoco stays a dev-only test tool; the robot runtime never requires a simulator."""
+    runtime = _requirement_names(_project()["project"]["dependencies"])
+    lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
+    (package,) = [item for item in lock["package"] if item["name"] == "livingproof-unitree-go1"]
+    locked_runtime = [dep["name"] for dep in package.get("dependencies", [])]
+    for name in SIMULATOR_ONLY:
+        assert name not in runtime
+        assert name not in locked_runtime
+
+
+def test_the_distribution_check_refuses_simulator_packages():
+    """The clean archive install fails if a simulator package is installed beside the provider."""
+    script = (ROOT / "tools/check_python_distributions.sh").read_text(encoding="utf-8")
+    refusal = script.split("for name in (", 1)[1].split(")", 1)[0]
+    assert "PackageNotFoundError" in script
+    for name in SIMULATOR_ONLY:
+        assert f'"{name}"' in refusal
 
 
 def test_there_is_no_legacy_adapter_entry_point():
