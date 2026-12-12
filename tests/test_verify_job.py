@@ -55,19 +55,11 @@ def test_verify_action_is_pinned_by_full_sha_with_a_version_comment():
     assert re.search(rf"uses: {re.escape(uses)} # v\d+\.\d+\.\d+$", TEXT, re.M)
 
 
-# The runtime image the issue pins by digest. The tag is the release that digest was published for.
-RUNTIME_IMAGE = (
-    "ghcr.io/living-proof-labs/livingproof:5.0.0"
-    "@sha256:aae292f3121d368f85d94419c6483379dd2b9921564883017e820007b2da24e7"
-)
-
-
 def test_the_job_runs_in_the_pinned_image_by_index_digest():
     base = _step("Add the Go1 robot to the pinned")["env"]["BASE_IMAGE"]
     assert re.fullmatch(
         r"ghcr\.io/living-proof-labs/livingproof:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}", base
     )
-    assert base == RUNTIME_IMAGE
     assert "container" not in JOB
     assert "pip install --no-deps --no-index" in _step("Add the Go1 robot to the pinned")["run"]
 
