@@ -1,0 +1,14 @@
+WARNING Sat Dec 12 17:01:55 2026: Attach conflict when attaching 'go1', policy is 'warning'
+timestep: parent has 0.002 (default), child has 0.004, keeping parent value
+iterations: parent has 100 (default), child has 1, keeping parent value
+ls_iterations: parent has 50 (default), child has 5, keeping parent value
+
+WARNING Sat Dec 12 17:01:55 2026: Attaching a spec with an empty prefix may prevent the model from being saved correctly.
+
+WARNING Sat Dec 12 17:01:56 2026: Attach conflict when attaching 'go1', policy is 'warning'
+timestep: parent has 0.002 (default), child has 0.004, keeping parent value
+iterations: parent has 100 (default), child has 1, keeping parent value
+ls_iterations: parent has 50 (default), child has 5, keeping parent value
+
+WARNING Sat Dec 12 17:01:56 2026: Attaching a spec with an empty prefix may prevent the model from being saved correctly.
+

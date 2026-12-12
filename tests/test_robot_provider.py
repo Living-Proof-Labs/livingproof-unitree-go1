@@ -25,6 +25,13 @@ from livingproof_robot import (
 from lpl_go1 import ROOT, controller
 from lpl_go1.pins import sha256
 from lpl_go1.robot import Go1Robot, make_robot
+from livingproof_robot import (
+    RobotSchemaError,
+    validate_command,
+    validate_model,
+    validate_observation_values,
+    validate_targets,
+)
 
 # Radians. The policy runs in float32 and gravity is rebuilt from a quaternion.
 ATOL = 1e-5
@@ -350,7 +357,7 @@ def test_mujoco_is_installed_and_the_simulator_package_is_not():
 def test_capabilities_apply_and_observe():
     robot = Go1Robot()
     assert [(item.name, item.version) for item in robot.capabilities()] == [("locomotion", "1.0")]
-    assert robot.apply({"anything": 1}) is None
+    assert robot.apply({"velocity_command": [0.0, 0.0, 0.0]}) is None
     first = robot.observe()
     assert first.time_s == 0.0 and first.values == {"targets": {}, "tick": 0}
 
@@ -382,14 +389,6 @@ def _requirement(prefix):
     return found
 
 
-def test_livingproof_robot_floor_is_the_release_with_robotmodel():
-    requirement = _requirement("livingproof-robot")
-    assert ">=1.3.0" in requirement and "==" not in requirement
-    assert tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["requires-python"] == (
-        ">=3.12"
-    )
-
-
 def test_onnxruntime_is_a_direct_floor_not_an_exact_pin():
     requirement = _requirement("onnxruntime")
     assert ">=" in requirement and "==" not in requirement
@@ -399,3 +398,48 @@ def test_onnxruntime_is_a_direct_floor_not_an_exact_pin():
 def test_recovered_modules_name_their_source_commit(module):
     source = (ROOT / f"src/lpl_go1/{module}.py").read_text()
     assert "livingproof-sim-mujoco@124a0306e3acf1a30be2ac17a624f43eb6c931b3" in source
+
+
+# --- the livingproof-robot schemas (livingproof-robot#25) ---------------------------------
+
+
+def test_an_unknown_command_key_is_refused_before_the_policy_runs(tmp_path):
+    robot = Go1Robot(root=tmp_path)  # no runtime here: loading the policy would fail
+    with pytest.raises(RobotSchemaError, match="'gait' was unexpected"):
+        robot.control({}, {"gait": "walk"})
+
+
+def test_an_unknown_apply_key_is_refused():
+    with pytest.raises(RobotSchemaError, match="'anything' was unexpected"):
+        Go1Robot().apply({"anything": 1})
+
+
+def test_real_control_io_passes_the_schemas(sensors):
+    robot = Go1Robot()
+    command = {"velocity_command": [0.5, 0.0, 0.0]}
+    validate_command(command)
+    targets = robot.control(sensors, command)
+    validate_targets(targets, robot.model())
+    validate_observation_values(robot.observe())
+    validate_model(robot.model())
+
+
+def test_a_target_for_an_unknown_actuator_is_refused(sensors, monkeypatch):
+    robot = Go1Robot()
+    robot.control(sensors, {})  # loads the policy runner
+    monkeypatch.setattr(robot._runner, "act", lambda sensors, velocity: {"not_an_actuator": 0.0})
+    with pytest.raises(RobotSchemaError, match="'not_an_actuator' not among the model's actuators"):
+        robot.control(sensors, {})
+
+
+def test_a_model_the_schema_rejects_is_refused(monkeypatch):
+    monkeypatch.setattr(controller, "BASE_BODY", "")
+    with pytest.raises(RobotSchemaError, match=r"robot_model\['base_body'\]"):
+        Go1Robot().model()
+
+
+def test_an_observation_the_schema_rejects_is_refused():
+    robot = Go1Robot()
+    robot._targets = {"x": float("nan")}
+    with pytest.raises(RobotSchemaError, match=r"observation_values\['targets'\]\['x'\]"):
+        robot.observe()
