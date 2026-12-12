@@ -55,7 +55,7 @@ class Go1Robot:
         """The last targets and the number of ``control`` calls so far."""
         observation = RobotObservation(
             time_s=self._tick * controller.control_dt_s(self._root),
-            values={"targets": dict(self._targets), "tick": self._tick},
+            values={"actuator_targets": dict(self._targets), "tick": self._tick},
         )
         validate_observation_values(observation)
         return observation
