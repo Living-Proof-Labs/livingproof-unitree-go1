@@ -4,7 +4,7 @@
 # installs them. Renovate keeps this pin on the latest released image.
 services:
   packaging:
-    image: ghcr.io/living-proof-labs/livingproof:12.3.0-development@sha256:35f6afa7bada8818ab539abd04e211b42609d7e8ad1441add6e9958e37fb7fda
+    image: ghcr.io/living-proof-labs/livingproof:15.0.0-development@sha256:d504c70565884627574a4e0e413d05534903b42df86176b114e730fc259e489a
     # Run as the checkout owner so the build and the checks can use the mounted checkout.
     user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
     working_dir: /workspace/go1
