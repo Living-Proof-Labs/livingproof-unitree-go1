@@ -104,13 +104,13 @@ jobs:
           docker build --tag "$IMAGE" "$RUNNER_TEMP/go1-wheel"
           echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
       - name: Put the image command first on PATH
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@8c33a7974d6ddfff5117b1efe127df5ee7bbac42 # v7.0.0
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@23b6875009eb5dea55fec748e09c6ea3d70b87d7 # v12.3.1
         with:
           step: setup-shim
           image: ${{ steps.image.outputs.image }}
       - name: Run verify-action with the go1 robot
         id: verify
-        uses: Living-Proof-Labs/verify-action@0c7353482bd58ff56bf9b828753c0dd6b84cc19b # v1.4.0
+        uses: Living-Proof-Labs/verify-action@605e90362e025169161b23b29beeb475971e4498 # v1.4.1
         with:
           config: verifier/verifier.json
           output: ${{ runner.temp }}/go1-verify-results
