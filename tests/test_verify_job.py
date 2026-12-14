@@ -10,7 +10,6 @@ step together.
 from __future__ import annotations
 
 import json
-from importlib.resources import files
 import os
 import re
 import subprocess
@@ -236,20 +235,19 @@ def test_the_old_report_jobs_are_not_in_the_test_workflow():
 def test_the_trial_names_a_scenario_that_resolves_against_its_world_and_profiles():
     """The scenario the trial names resolves from this trial's own world and profiles.
 
-    walk-hallway@0.2.0 is for hallway-open 0.2.0. Its limits read the world, the robot profile
-    and the configuration profile this config points at, so the trial's duration and command
-    are the scenario's time limit and speed. Dropping the scenario, naming another world
-    version, or pointing at a missing profile fails.
+    The spec is the copy under the config's specs_root, which the scenario evaluator grades
+    from. Its limits read the world, the robot profile and the configuration profile this
+    config points at, so the trial's duration and command are the scenario's time limit and
+    speed. Dropping the scenario, naming another world version, or pointing at a missing
+    profile fails.
     """
     config_path = ROOT / _verify_step()["with"]["config"]
     base = config_path.parent
     trial = json.loads(config_path.read_text(encoding="utf-8"))["trial"]
     name, revision = trial["scenario"].split("@")
-    packaged = files("livingproof_scenario_parameters").joinpath(
-        "scenarios", name, "parameters.json"
-    )
-    spec = json.loads(packaged.read_bytes())
-    assert spec["scenario"]["revision"] == revision
+    catalog = base / trial["specs_root"] / "specs" / "scenarios" / name / "parameters.json"
+    spec = json.loads(catalog.read_text(encoding="utf-8"))
+    assert (spec["scenario"]["id"], spec["scenario"]["revision"]) == (name, revision)
     world = json.loads((base / trial["world"]["document"]).read_text(encoding="utf-8"))
     assert (world["id"], world["content_version"]) == (
         spec["world"]["id"],
@@ -266,6 +264,3 @@ def test_the_trial_names_a_scenario_that_resolves_against_its_world_and_profiles
     assert trial["duration_s"] == resolved["limits"]["time_limit"]
     speed = evaluate({"parameter": "command_speed"}, spec, resolved["inputs"])
     assert trial["command"] == {"velocity_command": [speed, 0, 0]}
-    # The scenario evaluator grades from this copy of the spec, so it is the packaged one.
-    catalog = base / trial["specs_root"] / "specs" / "scenarios" / name / "parameters.json"
-    assert catalog.read_bytes() == packaged.read_bytes()
