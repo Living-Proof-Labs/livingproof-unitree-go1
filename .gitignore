@@ -8,3 +8,4 @@ artifacts/
 # Downloaded models and controllers (fetched by pin, never committed)
 downloads/
 .venv-docs/
+MUJOCO_LOG.TXT
