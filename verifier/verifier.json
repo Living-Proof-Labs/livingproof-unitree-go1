@@ -1,8 +1,7 @@
 {
-  "format": "livingproof-verifier-config/1.0.0",
+  "format": "livingproof-verifier-config/2.0.0",
   "trial": {
     "name": "unitree-go1-playground-mujoco-hallway",
-    "evidence_manifest": "manifest.json",
     "duration_s": 0.2,
     "world": {
       "document": "hallway-open.json",
