@@ -24,7 +24,8 @@ dev = [
     "mujoco>=3.17.0",
     # The manifest test validates the pinned robot-manifest schema.
     "jsonschema>=4.26.0",
-    # The scenario test resolves walk-hallway 0.2.0, which scenario-parameters ships from 5.0.0.
+    # The verify-job test resolves the scenario the trial config names. The revision it names first
+    # ships in 5.0.0.
     "livingproof-scenario-parameters>=5.0.0",
 ]
 

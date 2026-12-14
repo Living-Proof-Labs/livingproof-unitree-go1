@@ -25,7 +25,7 @@ runs ruff, the full test suite, and `Verify the Go1 robot` on pull requests and
 on main. The verification gate requires the test job and that recorded MuJoCo
 run. The robot package does not select a world or a scenario.
 
-The recorded trial is set in `verifier/verifier.json`. It runs the `walk-hallway@0.2.0` scenario in `hallway-open` 0.2.0 (a copy under `verifier/catalog`) with the Go1 playground configuration profile, commanded at 0.5 m/s for the scenario's 27 s limit. The scenario evaluator grades the run alongside Run Integrity, so the run has a scenario and a PASS or FAIL verdict. The profiles are this repository's own `robot.json` and `configurations/playground.json`. The package itself still does not select a world or a scenario for a user's run.
+The recorded trial is set in `verifier/verifier.json`. It names a scenario and its world (copies under `verifier/catalog`), and uses this repository's own `robot.json` and configuration profile, at 0.5 m/s for the scenario's 27 s limit. The scenario evaluator grades the run alongside Run Integrity, so the run has a scenario and a PASS or FAIL verdict. Only CI reads that config; the package itself still does not select a world or a scenario.
 
 This manual build does not run the robot, verify the README's simulation
 commands, or measure software coverage. No pass count or package-release
