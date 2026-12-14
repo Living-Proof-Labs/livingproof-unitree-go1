@@ -23,8 +23,10 @@ Network access is needed for dependency installation and the immutable brand fet
 The [Test workflow](https://github.com/Living-Proof-Labs/livingproof-unitree-go1/actions/workflows/test.yml)
 runs ruff, the full test suite, and `Verify the Go1 robot` on pull requests and
 on main. The verification gate requires the test job and that recorded MuJoCo
-run. The robot package does not select a world or a scenario. The world
-document for the recorded run lives under `verifier/`.
+run. The robot package does not select a world or a scenario.
+
+The recorded trial is set in `verifier/verifier.json`. It runs the `walk-hallway@0.2.0` scenario in `hallway-open` 0.2.0 (a copy under `verifier/catalog`) with the Go1 playground configuration profile, commanded at 0.5 m/s for the scenario's 27 s limit. The scenario evaluator grades the run alongside Run Integrity, so the run has a scenario and a PASS or FAIL verdict. The profiles are this repository's own `robot.json` and `configurations/playground.json`. The package itself still does not select a world or a scenario for a user's run.
+
 This manual build does not run the robot, verify the README's simulation
 commands, or measure software coverage. No pass count or package-release
 identity is inferred from documentation CI.
