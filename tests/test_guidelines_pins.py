@@ -26,7 +26,9 @@ USES = re.compile(
     rf"(?P<file>[\w.-]+\.ya?ml)@(?P<ref>\S+)\s*$",
     re.MULTILINE,
 )
-PRESET = re.compile(rf"^github>{REPO}:renovate-preset#(?P<ref>.+)$")
+PRESET = re.compile(
+    rf"^github>{REPO}:(?P<preset>renovate-preset|renovate-batching/[a-z]+)#(?P<ref>.+)$"
+)
 # Floor the pinned workflow must keep. A later guidelines release may add keys.
 SHARED_RELEASE_INPUTS = {
     "dry-run",
@@ -340,20 +342,100 @@ def test_an_unknown_release_input_is_reported():
     assert "release passes unknown inputs ['not-an-input']" in problems, problems
 
 
+def _dep_types(rule: dict) -> list[str]:
+    dep_types = rule.get("matchDepTypes")
+    if isinstance(dep_types, str):
+        return [dep_types]
+    return list(dep_types or [])
+
+
+def docs_brand_rules(rules: list[dict]) -> list[dict]:
+    """Select only rules that match the docs-brand depType explicitly."""
+    return [rule for rule in rules if "docs-brand" in _dep_types(rule)]
+
+
+def docs_brand_preset_problems(preset: dict, ref: str = "pinned") -> list[str]:
+    problems: list[str] = []
+    brand_rules = docs_brand_rules(preset.get("packageRules") or [])
+    managers = [
+        manager
+        for manager in (preset.get("customManagers") or [])
+        if manager.get("depTypeTemplate") == "docs-brand"
+        or any(
+            re.search(r"docs-brand\\?\.lock\\?\.json", pattern)
+            for pattern in (manager.get("managerFilePatterns") or [])
+        )
+    ]
+    if managers and not brand_rules:
+        problems.append(f"pinned {ref} preset has no docs-brand packageRule")
+    for rule in brand_rules:
+        if rule.get("enabled") is not False:
+            problems.append(f"pinned {ref} docs-brand rule must set enabled=false: {rule}")
+        if rule.get("automerge") is not False:
+            problems.append(f"pinned {ref} docs-brand rule must set automerge=false: {rule}")
+    return problems
+
+
 def test_this_repository_does_not_opt_in_to_docs_brand_updates():
-    """v9.4.0's docs-brand manager stays off until a consumer opts in.
+    """Docs-brand updates stay off if the preset still carries that manager.
 
     Proposed by Vera in the guidelines v9.4.0 bump review. This repository
-    enables custom.regex and has a docs-brand.lock.json, so the new manager
-    would match, but the pinned preset disables that dep type by default.
-    A later consumer packageRule that sets enabled: true fails here.
+    enables custom.regex, so a consumer packageRule matching docs-brand that
+    sets enabled: true fails here.
     """
     config = json.loads((ROOT / "renovate.json").read_text())
     assert "custom.regex" in config.get("enabledManagers", [])
-    for rule in config.get("packageRules") or []:
-        dumped = json.dumps(rule)
-        if "docs-brand" in dumped or rule.get("matchDepTypes") == ["docs-brand"]:
-            assert rule.get("enabled") is False, rule
+    for rule in docs_brand_rules(config.get("packageRules") or []):
+        assert rule.get("enabled") is False, rule
+
+
+def test_preset_refs_matches_direct_and_batching_presets():
+    assert preset_refs({"extends": [f"github>{REPO}:renovate-preset#v9.20.0"]}) == ["v9.20.0"]
+    assert preset_refs({"extends": [f"github>{REPO}:renovate-batching/leaves#v10.0.25"]}) == [
+        "v10.0.25"
+    ]
+
+
+def test_docs_brand_matcher_ignores_description_mentions():
+    major_rule = {
+        "description": "This rule sits ahead of the docs-brand rule so that later rule can keep docs-brand off automerge.",
+        "matchUpdateTypes": ["major"],
+        "automerge": True,
+        "platformAutomerge": True,
+    }
+    unrelated_str_rule = {"matchDepTypes": "other-docs-brand", "enabled": True}
+    assert docs_brand_rules([major_rule, unrelated_str_rule]) == []
+    assert docs_brand_rules([{"matchDepTypes": "docs-brand", "enabled": False}]) == [
+        {"matchDepTypes": "docs-brand", "enabled": False}
+    ]
+    # v10.0.7+ retired the docs-brand manager and rule, leaving only the major description text.
+    assert docs_brand_preset_problems({"packageRules": [major_rule], "customManagers": []}) == []
+
+    manager = {
+        "depTypeTemplate": "docs-brand",
+        "managerFilePatterns": [r"/^docs-brand\.lock\.json$/"],
+    }
+    pattern_only_manager = {"managerFilePatterns": [r"/^docs-brand\.lock\.json$/"]}
+    missing = docs_brand_preset_problems(
+        {"packageRules": [major_rule], "customManagers": [manager]}
+    )
+    assert missing == ["pinned pinned preset has no docs-brand packageRule"], missing
+    assert docs_brand_preset_problems(
+        {"packageRules": [major_rule], "customManagers": [pattern_only_manager]}
+    ) == ["pinned pinned preset has no docs-brand packageRule"]
+
+    enabled_rule = {"matchDepTypes": ["docs-brand"], "enabled": True, "automerge": False}
+    assert docs_brand_preset_problems(
+        {"packageRules": [major_rule, enabled_rule], "customManagers": [manager]}
+    )
+
+    disabled_rule = {"matchDepTypes": ["docs-brand"], "enabled": False, "automerge": False}
+    assert (
+        docs_brand_preset_problems(
+            {"packageRules": [major_rule, disabled_rule], "customManagers": [manager]}
+        )
+        == []
+    )
 
 
 @pytest.mark.skipif(not os.environ.get("LIVINGPROOF_NETWORK"), reason="set LIVINGPROOF_NETWORK=1")
@@ -362,22 +444,16 @@ def test_pinned_preset_keeps_docs_brand_disabled_by_default():
     refs = pinned_versions()
     assert refs, "expected a Renovate preset pin"
     (ref,) = refs
+    config = json.loads((ROOT / "renovate.json").read_text())
+    for extend in config.get("extends", []):
+        match = PRESET.match(extend)
+        if match and match.group("preset").startswith("renovate-batching/"):
+            tier = match.group("preset").split("/", 1)[1]
+            batching_url = f"https://raw.githubusercontent.com/{REPO}/{ref}/renovate-batching.json"
+            with urllib.request.urlopen(batching_url, timeout=30) as response:
+                batching = json.loads(response.read().decode())
+            assert "./renovate-preset" in batching[tier]["extends"]
     url = f"https://raw.githubusercontent.com/{REPO}/{ref}/renovate-preset.json"
     with urllib.request.urlopen(url, timeout=30) as response:
         preset = json.loads(response.read().decode())
-    brand_rules = [
-        rule
-        for rule in preset.get("packageRules", [])
-        if "docs-brand" in json.dumps(rule) or rule.get("matchDepTypes") == ["docs-brand"]
-    ]
-    assert brand_rules, f"pinned {ref} preset has no docs-brand packageRule"
-    for rule in brand_rules:
-        assert rule.get("enabled") is False, rule
-        assert rule.get("automerge") is False
-    managers = [
-        manager
-        for manager in preset.get("customManagers", [])
-        if manager.get("depTypeTemplate") == "docs-brand"
-        or "docs-brand.lock.json" in json.dumps(manager)
-    ]
-    assert managers, f"pinned {ref} preset has no docs-brand.lock.json manager"
+    assert docs_brand_preset_problems(preset, ref) == []
