@@ -342,9 +342,16 @@ def test_an_unknown_release_input_is_reported():
     assert "release passes unknown inputs ['not-an-input']" in problems, problems
 
 
+def _dep_types(rule: dict) -> list[str]:
+    dep_types = rule.get("matchDepTypes")
+    if isinstance(dep_types, str):
+        return [dep_types]
+    return list(dep_types or [])
+
+
 def docs_brand_rules(rules: list[dict]) -> list[dict]:
     """Select only rules that match the docs-brand depType explicitly."""
-    return [rule for rule in rules if "docs-brand" in (rule.get("matchDepTypes") or [])]
+    return [rule for rule in rules if "docs-brand" in _dep_types(rule)]
 
 
 def docs_brand_preset_problems(preset: dict, ref: str = "pinned") -> list[str]:
@@ -352,10 +359,10 @@ def docs_brand_preset_problems(preset: dict, ref: str = "pinned") -> list[str]:
     brand_rules = docs_brand_rules(preset.get("packageRules") or [])
     managers = [
         manager
-        for manager in preset.get("customManagers", [])
+        for manager in (preset.get("customManagers") or [])
         if manager.get("depTypeTemplate") == "docs-brand"
         or any(
-            "docs-brand.lock.json" in pattern
+            re.search(r"docs-brand\\?\.lock\\?\.json", pattern)
             for pattern in (manager.get("managerFilePatterns") or [])
         )
     ]
@@ -396,18 +403,26 @@ def test_docs_brand_matcher_ignores_description_mentions():
         "automerge": True,
         "platformAutomerge": True,
     }
-    assert docs_brand_rules([major_rule]) == []
+    unrelated_str_rule = {"matchDepTypes": "other-docs-brand", "enabled": True}
+    assert docs_brand_rules([major_rule, unrelated_str_rule]) == []
+    assert docs_brand_rules([{"matchDepTypes": "docs-brand", "enabled": False}]) == [
+        {"matchDepTypes": "docs-brand", "enabled": False}
+    ]
     # v10.0.7+ retired the docs-brand manager and rule, leaving only the major description text.
     assert docs_brand_preset_problems({"packageRules": [major_rule], "customManagers": []}) == []
 
     manager = {
         "depTypeTemplate": "docs-brand",
-        "managerFilePatterns": ["/^docs-brand\\.lock\\.json$/"],
+        "managerFilePatterns": [r"/^docs-brand\.lock\.json$/"],
     }
+    pattern_only_manager = {"managerFilePatterns": [r"/^docs-brand\.lock\.json$/"]}
     missing = docs_brand_preset_problems(
         {"packageRules": [major_rule], "customManagers": [manager]}
     )
     assert missing == ["pinned pinned preset has no docs-brand packageRule"], missing
+    assert docs_brand_preset_problems(
+        {"packageRules": [major_rule], "customManagers": [pattern_only_manager]}
+    ) == ["pinned pinned preset has no docs-brand packageRule"]
 
     enabled_rule = {"matchDepTypes": ["docs-brand"], "enabled": True, "automerge": False}
     assert docs_brand_preset_problems(
