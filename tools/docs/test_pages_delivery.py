@@ -84,7 +84,8 @@ class PagesDeliveryTests(unittest.TestCase):
             {"contents": "read", "actions": "read", "pages": "write", "id-token": "write"},
         )
         self.assertEqual(
-            DEPLOY["concurrency"], {"group": "repository-manual-pages", "cancel-in-progress": "false"}
+            DEPLOY["concurrency"],
+            {"group": "repository-manual-pages", "cancel-in-progress": "false"},
         )
         self.assertNotIn("GH_TOKEN", BUILD.get("env", {}))
         self.assertNotIn("GH_TOKEN", DEPLOY.get("env", {}))
