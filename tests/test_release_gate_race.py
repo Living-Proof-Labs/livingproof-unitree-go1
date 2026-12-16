@@ -271,6 +271,7 @@ def _assert_release_job_boundaries(text: str) -> None:
     if: ${{ !cancelled() && needs.assemble.result == 'success' }}
     permissions:
       contents: read
+      actions: read
       pages: write
       id-token: write
     uses: ./.github/workflows/docs.yml
