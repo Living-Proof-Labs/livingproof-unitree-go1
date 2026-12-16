@@ -25,7 +25,7 @@ jobs:
       github.event.workflow_run.head_sha == github.sha
     permissions:
       contents: write
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@v1.5.7
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@v1.5.15
     with:
       draft-release: true
   package:
@@ -143,7 +143,7 @@ jobs:
           VERSION: ${{ needs.release.outputs.version }}
           EXPECTED_CHECKSUMS: ${{ needs.package.outputs.checksums }}
         run: *verify_go1_release_assets
-      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@05fb23367a3b471919959224c8049d0db73a7d9a # v10.0.25
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@8084b8c67004b020e63d3912f620c45c87e88d69 # v10.0.28
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           asset-policy: strict
