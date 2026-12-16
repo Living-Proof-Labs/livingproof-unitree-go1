@@ -67,12 +67,15 @@ jobs:
           path: artifacts/docs/html
           retention-days: 14
           if-no-files-found: error
+      - name: Package PR preview artifact
+        if: github.event_name == 'pull_request'
+        run: tar --dereference --hard-dereference -C artifacts/docs/html -cf "$RUNNER_TEMP/pr-preview.tar" .
       - name: Upload PR preview artifact
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: repository-manual-preview-${{ github.event.pull_request.number }}
-          path: artifacts/docs/html
+          name: pr-preview-site
+          path: ${{ runner.temp }}/pr-preview.tar
           retention-days: 14
           if-no-files-found: error
       - name: Package only the tested sealed HTML
@@ -182,7 +185,8 @@ jobs:
           tar -xf "${{ steps.pages-id-first.outcome == 'success' && steps.pages-id-first.outputs.download-path || steps.pages-id-retry.outputs.download-path }}/github-pages-${{ github.run_attempt }}/artifact.tar" -C "${{ runner.temp }}/release-manual"
           test -f "${{ runner.temp }}/release-manual/index.html"
       - name: Assemble open PR previews
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@66e94a1c7d6c0baef0d7e52b4ec2034412286531 # v2.4.0
+        id: assemble
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@e242d29088af7929955361d6ac57ba33aa2de589 # v2.4.1
         with:
           main-dir: ${{ runner.temp }}/release-manual
           preview-workflow: docs.yml

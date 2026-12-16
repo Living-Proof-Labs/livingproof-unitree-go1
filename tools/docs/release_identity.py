@@ -132,12 +132,67 @@ def verify(html):
             raise ValueError("Stale attempt: rerun all jobs")
 
 
+def tag_checkout_identity(root, repository, cached=False):
+    commit = git(root, "rev-parse", "HEAD")
+    dirty = bool(git(root, "status", "--porcelain"))
+    tag = os.environ.get("RELEASE_TAG", "")
+    expected = os.environ.get("RELEASE_COMMIT", "")
+    run_id = os.environ.get("GITHUB_RUN_ID", "")
+    attempt = os.environ.get("GITHUB_RUN_ATTEMPT", "")
+    if bool(run_id) != bool(attempt) or any(
+        not re.fullmatch(r"[1-9][0-9]*", x) for x in (run_id, attempt) if x
+    ):
+        raise ValueError("Run ID and attempt must be positive numbers supplied together")
+    if dirty or not re.fullmatch(r"[0-9a-f]{40}", expected) or commit != expected:
+        raise ValueError("Tag checkout requires clean checkout matching RELEASE_COMMIT")
+    version = tag.removeprefix("v")
+    published_release(
+        tag,
+        version,
+        commit,
+        commit,
+        dict(
+            tag_name=tag,
+            draft=False,
+            prerelease=False,
+            immutable=True,
+            published_at="syntax-only",
+        ),
+    )
+    resolved = git(root, "rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}")
+    if cached:
+        release = json.loads(Path(os.environ["RELEASE_METADATA"]).read_text())
+    else:
+        release = json.loads(
+            subprocess.check_output(
+                ["gh", "api", f"repos/{repository}/releases/tags/{tag}"], text=True
+            )
+        )
+    published_release(tag, version, commit, resolved, release)
+    if not cached and os.environ.get("RELEASE_METADATA"):
+        Path(os.environ["RELEASE_METADATA"]).write_text(json.dumps(release))
+    return dict(
+        kind="release",
+        source_commit=commit,
+        source_dirty=dirty,
+        run_id=run_id or None,
+        run_attempt=attempt or None,
+        release_tag=tag,
+        release_version=version,
+        release_url=f"https://github.com/{repository}/releases/tag/{tag}",
+        label=tag,
+        artifact_identity=tag + (f"-{run_id}.{attempt}" if run_id else ""),
+    )
+
+
 if __name__ == "__main__":
     import sys
 
     root = Path(__file__).resolve().parents[2]
     if sys.argv[1] == "verify":
         verify(root / sys.argv[2])
+    elif sys.argv[1] == "tag-checkout":
+        tag_checkout_identity(root, sys.argv[2])
     else:
         record = identity(root, sys.argv[2])
         with open(os.environ["GITHUB_OUTPUT"], "a") as output:
