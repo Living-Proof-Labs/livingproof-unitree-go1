@@ -13,7 +13,10 @@ permissions:
 
 jobs:
   publish-previews:
-    if: github.event.workflow_run.event == 'pull_request'
+    if: >-
+      github.repository == 'Living-Proof-Labs/livingproof-unitree-go1' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -29,18 +32,70 @@ jobs:
     steps:
       - name: Resolve latest released manual
         id: release
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/resolve-latest-release@66e94a1c7d6c0baef0d7e52b4ec2034412286531 # v2.4.0
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/resolve-latest-release@e242d29088af7929955361d6ac57ba33aa2de589 # v2.4.1
+
+      - name: Check out latest release tag
+        if: steps.release.outputs.has-release == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: refs/tags/${{ steps.release.outputs.tag }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Verify published release tag
+        if: steps.release.outputs.has-release == 'true'
+        env:
+          RELEASE_METADATA: ${{ runner.temp }}/unitree-release.json
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          RELEASE_COMMIT: ${{ steps.release.outputs.commit }}
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/docs/release_identity.py tag-checkout Living-Proof-Labs/livingproof-unitree-go1
+
+      - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e
+        if: steps.release.outputs.has-release == 'true'
+        with:
+          version: '3.54.0'
+
+      - uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c
+        if: steps.release.outputs.has-release == 'true'
+        with:
+          python-version: '3.12.16'
+
+      - name: Install docs dependencies
+        if: steps.release.outputs.has-release == 'true'
+        run: |
+          python -m venv .cache/docs-venv
+          .cache/docs-venv/bin/pip install --require-hashes -r tools/docs/requirements.lock
+
+      - name: Stage shared docs theme
+        if: steps.release.outputs.has-release == 'true'
+        uses: Living-Proof-Labs/living-proof-labs.github.io@e242d29088af7929955361d6ac57ba33aa2de589 # v2.4.1
+        with:
+          destination: ${{ runner.temp }}/brand.css
+
+      - name: Build and verify released manual from verified tag
+        if: steps.release.outputs.has-release == 'true'
+        env:
+          RELEASE_TAG_CHECKOUT: 'true'
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          RELEASE_COMMIT: ${{ steps.release.outputs.commit }}
+          RELEASE_METADATA: ${{ runner.temp }}/unitree-release.json
+          DOCS_BRAND_CSS: ${{ runner.temp }}/brand.css
+        run: |
+          .cache/docs-venv/bin/python tools/docs/build.py
+          python tools/docs/release_identity.py verify artifacts/docs/html
 
       - name: Assemble open PR previews over latest release
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@66e94a1c7d6c0baef0d7e52b4ec2034412286531 # v2.4.0
+        id: assemble
+        if: steps.release.outputs.has-release == 'true'
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@e242d29088af7929955361d6ac57ba33aa2de589 # v2.4.1
         with:
+          main-dir: artifacts/docs/html
           preview-workflow: docs.yml
-          release-workflow: release.yml
-          release-tag: ${{ steps.release.outputs.tag }}
-          release-commit: ${{ steps.release.outputs.commit }}
           output-dir: ${{ runner.temp }}/combined-site
-
 
       - name: Deploy Pages
         id: deployment
+        if: steps.assemble.outputs.published == 'true'
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5

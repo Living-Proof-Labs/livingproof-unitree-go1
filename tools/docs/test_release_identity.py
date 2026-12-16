@@ -187,6 +187,38 @@ class ReleaseIdentityTests(unittest.TestCase):
             ):
                 module.verify(html)
 
+    def test_tag_checkout_identity_validates_explicit_release_commit(self):
+        env = dict(
+            RELEASE_TAG="v1.2.3",
+            RELEASE_COMMIT=SHA,
+            GITHUB_SHA="b" * 40,
+            GITHUB_REF="refs/heads/other",
+            GITHUB_EVENT_NAME="workflow_run",
+            GITHUB_RUN_ID="42",
+            GITHUB_RUN_ATTEMPT="1",
+        )
+        with (
+            patch.dict(os.environ, env, clear=True),
+            patch.object(module, "git", side_effect=[SHA, "", SHA]),
+            patch.object(
+                module.subprocess,
+                "check_output",
+                return_value=json.dumps(RELEASE),
+            ),
+        ):
+            record = module.tag_checkout_identity(Path("."), "owner/repo")
+            self.assertEqual(record["kind"], "release")
+            self.assertEqual(record["release_tag"], "v1.2.3")
+            self.assertEqual(record["source_commit"], SHA)
+        for bad_commit in ("", "b" * 40):
+            with (
+                self.subTest(bad_commit=bad_commit),
+                patch.dict(os.environ, {**env, "RELEASE_COMMIT": bad_commit}, clear=True),
+                patch.object(module, "git", side_effect=[SHA, ""]),
+                self.assertRaises(ValueError),
+            ):
+                module.tag_checkout_identity(Path("."), "owner/repo")
+
 
 if __name__ == "__main__":
     unittest.main()

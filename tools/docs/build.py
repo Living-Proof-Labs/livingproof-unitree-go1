@@ -18,7 +18,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 import yaml
 
-from release_identity import identity, seal
+from release_identity import identity, seal, tag_checkout_identity
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "artifacts/docs"
@@ -32,7 +32,11 @@ def run(*args):
 
 
 def build():
-    release = identity(ROOT, REPO.removeprefix("https://github.com/"), cached=True)
+    release = (
+        tag_checkout_identity(ROOT, REPO.removeprefix("https://github.com/"), cached=True)
+        if os.environ.get("RELEASE_TAG_CHECKOUT") == "true"
+        else identity(ROOT, REPO.removeprefix("https://github.com/"), cached=True)
+    )
     label = release["label"]
     commit = release["source_commit"]
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
@@ -57,6 +61,7 @@ def build():
         "LICENSE": "license.md",
     }
     record = {
+        "edition": "release" if release["kind"] == "release" else "development",
         "source_commit": commit,
         "source_dirty": dirty,
         "guidelines_baseline": BASELINE,
