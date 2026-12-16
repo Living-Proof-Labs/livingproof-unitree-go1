@@ -66,6 +66,7 @@ def test_test_workflow_runs_on_pull_request():
     assert sorted(p.name for p in (ROOT / ".github/workflows").iterdir()) == [
         "dispatch-pypi.yml",
         "docs.yml",
+        "manual-previews.yml",
         "publish-pypi.yml",
         "release.yml",
         "test.yml",
