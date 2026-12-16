@@ -334,16 +334,6 @@ else:
             "Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@e242d29088af7929955361d6ac57ba33aa2de589",
         )
 
-        import importlib.util
-
-        gate_spec = importlib.util.spec_from_file_location(
-            "test_release_gate", ROOT / "tests/test_release_gate.py"
-        )
-        self.assertIsNotNone(gate_spec)
-        self.assertIsNotNone(gate_spec.loader)
-        gate = importlib.util.module_from_spec(gate_spec)
-        gate_spec.loader.exec_module(gate)
-
         previews = yaml.load(
             (ROOT / ".github/workflows/manual-previews.yml").read_text(), Loader=yaml.BaseLoader
         )
@@ -355,56 +345,6 @@ else:
             "github.event.workflow_run.head_repository.full_name == github.repository",
         ):
             self.assertIn(expected, job["if"])
-        self.assertTrue(
-            gate._eval_expr(
-                job["if"],
-                {
-                    "github": {
-                        "repository": repo,
-                        "event": {
-                            "workflow_run": {
-                                "event": "pull_request",
-                                "head_repository": {"full_name": repo},
-                            }
-                        },
-                    }
-                },
-            )
-        )
-        self.assertFalse(
-            gate._eval_expr(
-                job["if"],
-                {
-                    "github": {
-                        "repository": repo,
-                        "event": {
-                            "workflow_run": {
-                                "event": "pull_request",
-                                "head_repository": {
-                                    "full_name": "external/livingproof-unitree-go1"
-                                },
-                            }
-                        },
-                    }
-                },
-            )
-        )
-        self.assertFalse(
-            gate._eval_expr(
-                job["if"],
-                {
-                    "github": {
-                        "repository": repo,
-                        "event": {
-                            "workflow_run": {
-                                "event": "push",
-                                "head_repository": {"full_name": repo},
-                            }
-                        },
-                    }
-                },
-            )
-        )
         steps = job["steps"]
         rel_step = next(s for s in steps if s.get("id") == "release")
         self.assertEqual(
