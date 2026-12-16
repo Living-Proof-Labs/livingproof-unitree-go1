@@ -396,10 +396,11 @@ def test_repository_workflows_authenticate_every_main_freshness_read():
     assert isinstance(lines, list)
     assert _permission_block(lines, 4) == {
         "contents": "read",
+        "actions": "read",
         "pages": "write",
         "id-token": "write",
     }
-    assert re.search(r"^      group: go1-pages$", "\n".join(lines), re.M)
+    assert re.search(r"^      group: repository-manual-pages$", "\n".join(lines), re.M)
     assert re.search(r"^      cancel-in-progress: false$", "\n".join(lines), re.M)
     steps = _extract_steps(lines)
     assert any(
