@@ -53,7 +53,7 @@ jobs:
       - run: python -m pip install --require-hashes -r tools/docs/requirements.lock
       - run: python -m unittest discover -s tools/docs -p "test_*.py"
       - name: Stage shared docs theme
-        uses: Living-Proof-Labs/living-proof-labs.github.io@7d4190629b28fea1f8a0f06908ad7fd23e6a4d3b # v2.4.3
+        uses: Living-Proof-Labs/living-proof-labs.github.io@d63892a3d2549c6e33910d9dae64e5a5d989ad8e # v2.4.6
         with:
           destination: artifacts/docs/brand.css
       - run: python tools/docs/build.py
@@ -186,11 +186,12 @@ jobs:
           test -f "${{ runner.temp }}/release-manual/index.html"
       - name: Assemble open PR previews
         id: assemble
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@7d4190629b28fea1f8a0f06908ad7fd23e6a4d3b # v2.4.3
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@d63892a3d2549c6e33910d9dae64e5a5d989ad8e # v2.4.6
         with:
           main-dir: ${{ runner.temp }}/release-manual
           preview-workflow: docs.yml
           output-dir: ${{ runner.temp }}/combined-site
+          artifact-name: github-pages-previews-${{ github.run_attempt }}
       - name: Recheck immutable published release inside deployment lock
         env:
           GH_TOKEN: ${{ github.token }}
@@ -236,4 +237,6 @@ jobs:
       - name: Deploy verified manual
         if: steps.freshness.outputs.current == 'true'
         id: deployment
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@d63892a3d2549c6e33910d9dae64e5a5d989ad8e # v2.4.6
+        with:
+          artifact_name: github-pages-previews-${{ github.run_attempt }}
