@@ -56,51 +56,92 @@ def test_verify_action_is_pinned_by_full_sha_with_a_version_comment():
 
 
 def test_the_job_runs_in_the_pinned_image_by_index_digest():
-    base = _step("Add the Go1 robot to the pinned")["env"]["BASE_IMAGE"]
+    wheel_step = _step("Build the Go1 wheel")
+    step = _step("Add the Go1 robot to the pinned")
+    assert STEPS.index(wheel_step) < STEPS.index(step)
+    assert '"$RUNNER_TEMP/go1-wheel"' in wheel_step["run"]
+    assert "sha256sum *.whl > SHA256SUMS" in wheel_step["run"]
+    assert step.get("id") == "image"
+    uses = step["uses"]
     assert re.fullmatch(
-        r"ghcr\.io/living-proof-labs/livingproof:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}", base
+        r"Living-Proof-Labs/livingproof/\.github/actions/system-test@[0-9a-f]{40}", uses
     )
+    uses_match = re.search(rf"uses: {re.escape(uses)} # (v\d+\.\d+\.\d+)$", TEXT, re.MULTILINE)
+    assert uses_match
+    with_ = step["with"]
+    assert with_["step"] == "prepare-image"
+    base = with_["base-image"]
+    base_match = re.fullmatch(
+        r"ghcr\.io/living-proof-labs/livingproof:(\d+\.\d+\.\d+)@sha256:[0-9a-f]{64}", base
+    )
+    assert base_match
+    assert with_["wheel-dir"] == "${{ runner.temp }}/go1-wheel"
     assert "container" not in JOB
-    assert "pip install --no-deps --no-index" in _step("Add the Go1 robot to the pinned")["run"]
+    assert "Dockerfile" not in TEXT
+    assert "docker build" not in TEXT
+
+    compose = yaml.load((ROOT / "compose.yaml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+    dev_image = compose["services"]["packaging"]["image"]
+    dev_match = re.fullmatch(
+        r"ghcr\.io/living-proof-labs/livingproof:(\d+\.\d+\.\d+)-development@sha256:[0-9a-f]{64}",
+        dev_image,
+    )
+    assert dev_match
+    assert f"v{base_match.group(1)}" == uses_match.group(1)
+    assert dev_match.group(1) == base_match.group(1)
 
 
-def test_the_image_build_prepares_the_go1_runtime_inside_the_image(tmp_path):
-    """The host shell writes the Dockerfile and must not expand the Go1 runtime root.
-
-    ``set -u`` on the host step fails if ``$LIVINGPROOF_GO1_DATA_ROOT`` is expanded
-    there. The image shell expands it while creating ``.cache/go1-model``, after
-    ``python -m lpl_go1.prepare`` has fetched the pinned files.
-    """
-    run = _step("Add the Go1 robot to the pinned")["run"]
-    script = "\n".join(line for line in run.splitlines() if not line.strip().startswith("docker "))
-    env = {
-        **os.environ,
-        "BASE_IMAGE": _step("Add the Go1 robot to the pinned")["env"]["BASE_IMAGE"],
-        "IMAGE": "livingproof-go1-verify:test",
-        "RUNNER_TEMP": str(tmp_path),
-        "GITHUB_OUTPUT": str(tmp_path / "github-output"),
-    }
-    env.pop("LIVINGPROOF_GO1_DATA_ROOT", None)
-    (tmp_path / "go1-wheel").mkdir()
-    done = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True)
-    assert done.returncode == 0, done.stderr
-    dockerfile = (tmp_path / "go1-wheel" / "Dockerfile").read_text(encoding="utf-8")
-    assert "ENV LIVINGPROOF_GO1_DATA_ROOT=/opt/livingproof-go1" in dockerfile
-    assert "python -m lpl_go1.prepare" in dockerfile
-    assert 'mkdir -p "$LIVINGPROOF_GO1_DATA_ROOT/.cache/go1-model"' in dockerfile
-    assert 'chmod 1777 "$LIVINGPROOF_GO1_DATA_ROOT/.cache/go1-model"' in dockerfile
-    assert env["BASE_IMAGE"] in dockerfile
+def test_the_image_build_prepares_the_go1_runtime_inside_the_image():
+    """Overlay step sets LIVINGPROOF_GO1_DATA_ROOT, prepares assets, and creates writable cache."""
+    with_ = _step("Add the Go1 robot to the pinned")["with"]
+    assert "LIVINGPROOF_GO1_DATA_ROOT=/opt/livingproof-go1" in with_["env"].splitlines()
+    assert with_["post-install"].strip() == "python -m lpl_go1.prepare"
+    assert "/opt/livingproof-go1/.cache/go1-model" in with_["writable-dirs"].split()
 
 
 def test_the_image_command_comes_from_the_pinned_shim_before_verify_action_runs():
+    image_step = _step("Add the Go1 robot to the pinned")
     shim = _step("Put the image command first on PATH")
     assert re.fullmatch(
         r"Living-Proof-Labs/livingproof/\.github/actions/system-test@[0-9a-f]{40}", shim["uses"]
     )
-    assert re.search(rf"uses: {re.escape(shim['uses'])} # v\d+\.\d+\.\d+$", TEXT, re.M)
+    image_comments = re.findall(
+        rf"uses: {re.escape(image_step['uses'])} # (v\d+\.\d+\.\d+)$", TEXT, re.MULTILINE
+    )
+    shim_comments = re.findall(
+        rf"uses: {re.escape(shim['uses'])} # (v\d+\.\d+\.\d+)$", TEXT, re.MULTILINE
+    )
+    assert image_comments and shim_comments
+    assert set(image_comments) == set(shim_comments)
+    assert shim["uses"] == image_step["uses"]
     assert shim["with"]["step"] == "setup-shim"
     assert shim["with"]["image"] == "${{ steps.image.outputs.image }}"
-    assert STEPS.index(shim) < STEPS.index(_verify_step())
+    assert STEPS.index(image_step) < STEPS.index(shim) < STEPS.index(_verify_step())
+
+
+def test_renovate_tracks_overlay_base_image_alongside_compose_and_action():
+    """Renovate must extract with.base-image so it updates in lockstep with compose.yaml."""
+    renovate = json.loads((ROOT / "renovate.json").read_text(encoding="utf-8"))
+    assert "custom.regex" in renovate["enabledManagers"]
+    base = _step("Add the Go1 robot to the pinned")["with"]["base-image"]
+    expected_version, expected_digest = base.split(":", 1)[1].split("@", 1)
+
+    matched = []
+    for manager in renovate.get("customManagers", []):
+        file_patterns = [re.compile(p.strip("/")) for p in manager.get("managerFilePatterns", [])]
+        if not any(p.search(".github/workflows/test.yml") for p in file_patterns):
+            continue
+        for pattern in manager.get("matchStrings", []):
+            py_pattern = pattern.replace("(?<", "(?P<")
+            for m in re.finditer(py_pattern, TEXT):
+                matched.append((manager, m.groupdict()))
+
+    assert len(matched) == 1
+    manager, groups = matched[0]
+    assert manager["depNameTemplate"] == "ghcr.io/living-proof-labs/livingproof"
+    assert manager["datasourceTemplate"] == "docker"
+    assert groups["currentValue"] == expected_version
+    assert groups["currentDigest"] == expected_digest
 
 
 def test_the_robot_is_go1_and_nothing_is_mocked():

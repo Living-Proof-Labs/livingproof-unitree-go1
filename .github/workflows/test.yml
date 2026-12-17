@@ -57,7 +57,7 @@ jobs:
     # and uploads the results folder. The verifier reaches the robot and the simulator only by their
     # registered names. The trial's world document lives in the verifier config this job passes; the
     # robot package does not import a simulator.
-    # The pinned image ships verifier 18.0.0 and Run Integrity 3.0.10, which record and read the
+    # The pinned image ships the verifier and Run Integrity, which record and read the
     # one named trial. The job leaves the image's robot and simulator packages as they are.
     # The job passes when a run is recorded, whatever its verdict.
     # The host runs the actions and the image runs the livingproof command: a container job leaves
@@ -76,31 +76,25 @@ jobs:
         with:
           python-version: '3.12.16'
       - name: Build the Go1 wheel
-        run: python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/go1-wheel" .
+        run: |
+          python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/go1-wheel" .
+          (cd "$RUNNER_TEMP/go1-wheel" && sha256sum *.whl > SHA256SUMS)
       # The robot wheel is added on top and does not replace the image's dependencies. The image
-      # ships verifier 18.0.0 and Run Integrity 3.0.10, so nothing else is installed. Robot and
-      # simulator packages stay at the versions already in the image.
+      # ships verifier and Run Integrity, so nothing else is installed. Robot and simulator
+      # packages stay at the versions already in the image.
       - name: Add the Go1 robot to the pinned Living Proof image
         id: image
-        env:
-          BASE_IMAGE: ghcr.io/living-proof-labs/livingproof:16.0.0@sha256:39fbe74e938e54ea1a8c91eff0f03599625bcd558e2ed651e26553709e59405e
-          IMAGE: livingproof-go1-verify:${{ github.sha }}
-        run: |
-          set -euo pipefail
-          cat > "$RUNNER_TEMP/go1-wheel/Dockerfile" <<EOF
-          FROM $BASE_IMAGE
-          COPY *.whl /tmp/go1/
-          ENV LIVINGPROOF_GO1_DATA_ROOT=/opt/livingproof-go1
-          RUN pip install --no-deps --no-index /tmp/go1/*.whl \\
-           && python -m lpl_go1.prepare \\
-           && rm -rf /tmp/go1 \\
-           && mkdir -p "\$LIVINGPROOF_GO1_DATA_ROOT/.cache/go1-model" \\
-           && chmod 1777 "\$LIVINGPROOF_GO1_DATA_ROOT/.cache/go1-model"
-          EOF
-          docker build --tag "$IMAGE" "$RUNNER_TEMP/go1-wheel"
-          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@7e46b6ab1b73458aea9ca72bdd3fb01997335473 # v17.1.1
+        with:
+          step: prepare-image
+          base-image: ghcr.io/living-proof-labs/livingproof:17.1.1@sha256:261b1d398b9a7b3c74e8914be15627b157e5d88b6aa0c74a6431bdb1d2d54bc7
+          wheel-dir: ${{ runner.temp }}/go1-wheel
+          env: |
+            LIVINGPROOF_GO1_DATA_ROOT=/opt/livingproof-go1
+          post-install: python -m lpl_go1.prepare
+          writable-dirs: /opt/livingproof-go1/.cache/go1-model
       - name: Put the image command first on PATH
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@600c71295d2ef734b6b6770d1da4a2c01f71f66f # v17.0.19
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@7e46b6ab1b73458aea9ca72bdd3fb01997335473 # v17.1.1
         with:
           step: setup-shim
           image: ${{ steps.image.outputs.image }}
