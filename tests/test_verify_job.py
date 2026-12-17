@@ -59,8 +59,10 @@ def test_the_job_runs_in_the_pinned_image_by_index_digest():
     wheel_step = _step("Build the Go1 wheel")
     step = _step("Add the Go1 robot to the pinned")
     assert STEPS.index(wheel_step) < STEPS.index(step)
-    assert '"$RUNNER_TEMP/go1-wheel"' in wheel_step["run"]
-    assert "sha256sum *.whl > SHA256SUMS" in wheel_step["run"]
+    assert re.search(
+        r'cd\s+"\$RUNNER_TEMP/go1-wheel"\s*&&\s*sha256sum\s+\*\.whl\s*>\s*SHA256SUMS',
+        wheel_step["run"],
+    )
     assert step.get("id") == "image"
     uses = step["uses"]
     assert re.fullmatch(
@@ -105,14 +107,11 @@ def test_the_image_command_comes_from_the_pinned_shim_before_verify_action_runs(
     assert re.fullmatch(
         r"Living-Proof-Labs/livingproof/\.github/actions/system-test@[0-9a-f]{40}", shim["uses"]
     )
-    image_comments = re.findall(
-        rf"uses: {re.escape(image_step['uses'])} # (v\d+\.\d+\.\d+)$", TEXT, re.MULTILINE
-    )
-    shim_comments = re.findall(
+    comments = re.findall(
         rf"uses: {re.escape(shim['uses'])} # (v\d+\.\d+\.\d+)$", TEXT, re.MULTILINE
     )
-    assert image_comments and shim_comments
-    assert set(image_comments) == set(shim_comments)
+    assert len(comments) == 2
+    assert len(set(comments)) == 1
     assert shim["uses"] == image_step["uses"]
     assert shim["with"]["step"] == "setup-shim"
     assert shim["with"]["image"] == "${{ steps.image.outputs.image }}"
@@ -140,8 +139,18 @@ def test_renovate_tracks_overlay_base_image_alongside_compose_and_action():
     manager, groups = matched[0]
     assert manager["depNameTemplate"] == "ghcr.io/living-proof-labs/livingproof"
     assert manager["datasourceTemplate"] == "docker"
+    assert manager["versioningTemplate"] == "semver"
     assert groups["currentValue"] == expected_version
     assert groups["currentDigest"] == expected_digest
+
+    rules = [
+        rule
+        for rule in renovate.get("packageRules", [])
+        if "custom.regex" in rule.get("matchManagers", [])
+        and "ghcr.io/living-proof-labs/livingproof" in rule.get("matchPackageNames", [])
+    ]
+    assert len(rules) == 1
+    assert rules[0]["allowedVersions"] == r"/^[0-9]+\.[0-9]+\.[0-9]+$/"
 
 
 def test_the_robot_is_go1_and_nothing_is_mocked():
