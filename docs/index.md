@@ -8,7 +8,7 @@ does not import a simulator. Start with the
 and limitations.
 
 Only `playground` is offered. This is a robot package, not a hardware safety
-claim. A scenario run is selected in livingproof-verification.
+claim. The repository's Test workflow selects and records its MuJoCo trial.
 
 - [Guides: package setup and behavior](../README.md)
 - [Verification and manual preview](verification.md)
