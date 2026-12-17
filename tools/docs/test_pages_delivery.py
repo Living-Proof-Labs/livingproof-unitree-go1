@@ -320,7 +320,7 @@ else:
                 if current is not None:
                     self.assertEqual(output.read_text(), f"current={current}\n")
 
-    def test_pr_preview_upload_and_manual_previews_rebuild_use_v2_4_1(self):
+    def test_pr_preview_upload_and_rebuild_share_immutable_publisher(self):
         build_steps = BUILD["steps"]
         pack = next(s for s in build_steps if s.get("name") == "Package PR preview artifact")
         self.assertEqual(pack["if"], "github.event_name == 'pull_request'")
@@ -329,10 +329,11 @@ else:
         self.assertEqual(upload["with"]["name"], "pr-preview-site")
         self.assertEqual(upload["with"]["path"], "${{ runner.temp }}/pr-preview.tar")
         assemble = step("Assemble open PR previews")
-        self.assertEqual(
-            assemble["uses"],
-            "Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@e242d29088af7929955361d6ac57ba33aa2de589",
-        )
+        publisher = "Living-Proof-Labs/living-proof-labs.github.io/.github/actions/"
+        assembler = f"{publisher}publish-pr-previews@"
+        self.assertTrue(assemble["uses"].startswith(assembler))
+        pin = assemble["uses"].removeprefix(assembler)
+        self.assertRegex(pin, r"\A[0-9a-f]{40}\Z")
 
         previews = yaml.load(
             (ROOT / ".github/workflows/manual-previews.yml").read_text(), Loader=yaml.BaseLoader
@@ -349,14 +350,14 @@ else:
         rel_step = next(s for s in steps if s.get("id") == "release")
         self.assertEqual(
             rel_step["uses"],
-            "Living-Proof-Labs/living-proof-labs.github.io/.github/actions/resolve-latest-release@e242d29088af7929955361d6ac57ba33aa2de589",
+            f"{publisher}resolve-latest-release@{pin}",
         )
         checkout = next(s for s in steps if "checkout@" in s.get("uses", ""))
         self.assertEqual(checkout["with"]["ref"], "refs/tags/${{ steps.release.outputs.tag }}")
         assemble_step = next(s for s in steps if s.get("id") == "assemble")
         self.assertEqual(
             assemble_step["uses"],
-            "Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@e242d29088af7929955361d6ac57ba33aa2de589",
+            f"{assembler}{pin}",
         )
         self.assertEqual(
             assemble_step["with"],
