@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The robot package registers ``go1`` and configurations.
 
-Integration pins live in livingproof-verification. This repository does not
-keep a verification lock, a repin task, or a scenario evidence entry point.
+The package does not carry a verification lock, a repin task, or a scenario
+evidence entry point. The repository records its trial separately in CI.
 The legacy MuJoCo adapter is not the entry point.
 """
 
