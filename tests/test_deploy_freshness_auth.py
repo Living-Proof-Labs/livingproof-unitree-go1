@@ -365,7 +365,9 @@ def _select_docs_guard(steps: list[list[str]]) -> list[str]:
     assert len(guards) == 1, "exactly one freshness guard is required"
     guard = guards[0]
     assert steps[-2] == guard, "freshness must be the final check before deployment"
-    assert _step_scalar(steps[-1], "uses").startswith("actions/deploy-pages@")
+    shared_deploy = "Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@"
+    assert _step_scalar(steps[-1], "uses").startswith(shared_deploy)
+    assert not _step_scalar(steps[-1], "uses").startswith("actions/deploy-pages@")
     return guard
 
 
@@ -417,7 +419,9 @@ def test_repository_workflows_authenticate_every_main_freshness_read():
     assert FRESHNESS in script
     assert "urlopen" not in script
     assert 'test "$current" = "$CANDIDATE"' in script
-    assert _step_scalar(steps[-1], "uses").startswith("actions/deploy-pages@")
+    shared_deploy = "Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@"
+    assert _step_scalar(steps[-1], "uses").startswith(shared_deploy)
+    assert not _step_scalar(steps[-1], "uses").startswith("actions/deploy-pages@")
 
 
 def test_unauthenticated_urllib_freshness_read_fails():

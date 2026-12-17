@@ -121,7 +121,11 @@ class PagesDeliveryTests(unittest.TestCase):
     def test_bounded_same_run_id_and_name_routes(self):
         upload = next(s for s in BUILD["steps"] if s.get("id") == "pages-artifact")
         self.assertEqual(upload["with"]["name"], "github-pages-${{ github.run_attempt }}")
-        self.assertTrue(DEPLOY["steps"][-1]["uses"].startswith("actions/deploy-pages@"))
+        shared_deploy = "Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@"
+        self.assertTrue(DEPLOY["steps"][-1]["uses"].startswith(shared_deploy))
+        self.assertEqual(
+            DEPLOY["steps"][-1]["with"]["artifact_name"], "github-pages-${{ github.run_attempt }}"
+        )
         self.assertEqual(
             BUILD["outputs"]["pages-id"], "${{ steps.pages-artifact.outputs.artifact-id }}"
         )
@@ -365,10 +369,19 @@ else:
                 "main-dir": "artifacts/docs/html",
                 "preview-workflow": "docs.yml",
                 "output-dir": "${{ runner.temp }}/combined-site",
+                "artifact-name": "github-pages-${{ github.run_attempt }}",
             },
         )
         deploy = next(s for s in steps if s.get("id") == "deployment")
         self.assertEqual(deploy["if"], "steps.assemble.outputs.published == 'true'")
+        self.assertEqual(
+            deploy["uses"],
+            f"{publisher}deploy-pages@{pin}",
+        )
+        self.assertEqual(
+            deploy["with"].get("artifact_name"),
+            "github-pages-${{ github.run_attempt }}",
+        )
 
 
 if __name__ == "__main__":
