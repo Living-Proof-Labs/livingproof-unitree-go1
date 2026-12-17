@@ -121,10 +121,13 @@ class PagesDeliveryTests(unittest.TestCase):
     def test_bounded_same_run_id_and_name_routes(self):
         upload = next(s for s in BUILD["steps"] if s.get("id") == "pages-artifact")
         self.assertEqual(upload["with"]["name"], "github-pages-${{ github.run_attempt }}")
-        shared_deploy = "Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@"
+        shared_deploy = (
+            "Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@"
+        )
         self.assertTrue(DEPLOY["steps"][-1]["uses"].startswith(shared_deploy))
         self.assertEqual(
-            DEPLOY["steps"][-1]["with"]["artifact_name"], "github-pages-${{ github.run_attempt }}"
+            DEPLOY["steps"][-1]["with"]["artifact_name"],
+            "github-pages-previews-${{ github.run_attempt }}",
         )
         self.assertEqual(
             BUILD["outputs"]["pages-id"], "${{ steps.pages-artifact.outputs.artifact-id }}"
