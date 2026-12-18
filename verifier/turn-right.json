@@ -1,0 +1,32 @@
+{
+  "format": "livingproof-verifier-config/2.0.0",
+  "trial": {
+    "name": "unitree-go1-playground-mujoco-corner-right",
+    "scenario": "walk-corner-right@0.2.0",
+    "world": {
+      "document": "catalog/worlds/worlds/hallway-corner/0.3.0/world.json",
+      "id": "hallway-corner",
+      "version": "0.3.0"
+    },
+    "specs_root": "catalog/specs",
+    "worlds_root": "catalog/worlds",
+    "robot_profile": "../robot.json",
+    "configuration_profile": "../configurations/playground.json",
+    "duration_s": 27,
+    "command": {
+      "velocity_command": [
+        0.5,
+        0,
+        0
+      ]
+    }
+  },
+  "evaluators": [
+    {
+      "descriptor": "evaluator.json"
+    },
+    {
+      "descriptor": "scenario-evaluator.json"
+    }
+  ]
+}
