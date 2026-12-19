@@ -34,6 +34,32 @@
       "matchDatasources": ["docker"],
       "matchPackageNames": ["ghcr.io/living-proof-labs/livingproof"],
       "allowedVersions": "/^[0-9]+\\.[0-9]+\\.[0-9]+$/"
+    },
+    {
+      "description": [
+        "Wait for both Go1 action references and both image digests for the same Living Proof release."
+      ],
+      "matchManagers": [
+        "github-actions",
+        "custom.regex",
+        "docker-compose"
+      ],
+      "matchFileNames": [
+        ".github/workflows/test.yml",
+        "compose.yaml"
+      ],
+      "matchPackageNames": [
+        "Living-Proof-Labs/livingproof",
+        "ghcr.io/living-proof-labs/livingproof"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch"
+      ],
+      "groupName": "Go1 Living Proof {{newMajor}}.{{newMinor}}.{{newPatch}}",
+      "groupSlug": "go1-living-proof-{{newMajor}}.{{newMinor}}.{{newPatch}}",
+      "minimumGroupSize": 4
     }
   ]
 }
