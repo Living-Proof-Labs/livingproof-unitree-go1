@@ -53,7 +53,7 @@ jobs:
       - run: python -m pip install --require-hashes -r tools/docs/requirements.lock
       - run: python -m unittest discover -s tools/docs -p "test_*.py"
       - name: Stage shared docs theme
-        uses: Living-Proof-Labs/living-proof-labs.github.io@f8f768e21e14a57e1527da89a2972bcd0be88587 # v2.6.1
+        uses: Living-Proof-Labs/living-proof-labs.github.io@1c65501f1af46b55c90d429d21bfe2aa47a6e5cf # v2.6.3
         with:
           destination: artifacts/docs/brand.css
       - run: python tools/docs/build.py
@@ -186,7 +186,7 @@ jobs:
           test -f "${{ runner.temp }}/release-manual/index.html"
       - name: Assemble open PR previews
         id: assemble
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@f8f768e21e14a57e1527da89a2972bcd0be88587 # v2.6.1
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@1c65501f1af46b55c90d429d21bfe2aa47a6e5cf # v2.6.3
         with:
           main-dir: ${{ runner.temp }}/release-manual
           preview-workflow: docs.yml
@@ -237,6 +237,6 @@ jobs:
       - name: Deploy verified manual
         if: steps.freshness.outputs.current == 'true'
         id: deployment
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@f8f768e21e14a57e1527da89a2972bcd0be88587 # v2.6.1
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@1c65501f1af46b55c90d429d21bfe2aa47a6e5cf # v2.6.3
         with:
           artifact_name: github-pages-previews-${{ github.run_attempt }}
