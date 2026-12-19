@@ -148,9 +148,25 @@ def test_renovate_tracks_overlay_base_image_alongside_compose_and_action():
         for rule in renovate.get("packageRules", [])
         if "custom.regex" in rule.get("matchManagers", [])
         and "ghcr.io/living-proof-labs/livingproof" in rule.get("matchPackageNames", [])
+        and "allowedVersions" in rule
     ]
     assert len(rules) == 1
     assert rules[0]["allowedVersions"] == r"/^[0-9]+\.[0-9]+\.[0-9]+$/"
+
+
+def test_renovate_waits_for_the_four_pins_of_one_go1_release():
+    renovate = json.loads((ROOT / "renovate.json").read_text(encoding="utf-8"))
+    rules = [rule for rule in renovate["packageRules"] if rule.get("minimumGroupSize") == 4]
+    assert len(rules) == 1
+    rule = rules[0]
+    assert set(rule["matchManagers"]) == {"github-actions", "custom.regex", "docker-compose"}
+    assert set(rule["matchFileNames"]) == {".github/workflows/test.yml", "compose.yaml"}
+    assert set(rule["matchPackageNames"]) == {
+        "Living-Proof-Labs/livingproof",
+        "ghcr.io/living-proof-labs/livingproof",
+    }
+    assert set(rule["matchUpdateTypes"]) == {"major", "minor", "patch"}
+    assert rule["groupSlug"] == "go1-living-proof-{{newMajor}}.{{newMinor}}.{{newPatch}}"
 
 
 def test_the_robot_is_go1_and_nothing_is_mocked():
