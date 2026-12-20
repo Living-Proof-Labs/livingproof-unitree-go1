@@ -315,10 +315,21 @@ def test_renovate_tracks_scenarios_runtime_image():
     assert len(matched) == 1
     manager, groups = matched[0]
     assert manager["depNameTemplate"] == "ghcr.io/living-proof-labs/livingproof"
-    assert groups["currentValue"] == "17.8.2"
-    assert groups["currentDigest"] == (
-        "sha256:df7fc4725018f4723ed524afc832f46bd4fa47337b27d82b0df4002bf3fe139c"
-    )
+    # The manual matrix and required robot verification must exercise the same
+    # released image, including its immutable digest. Renovate may advance both.
+    assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", groups["currentValue"])
+    assert re.fullmatch(r"sha256:[0-9a-f]{64}", groups["currentDigest"])
+    test_workflow = ROOT / ".github" / "workflows" / "test.yml"
+    test_doc = yaml.load(test_workflow.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+    required_base_images = [
+        step["with"]["base-image"]
+        for job in test_doc["jobs"].values()
+        for step in job.get("steps", [])
+        if step.get("with", {}).get("step") == "prepare-image" and "base-image" in step["with"]
+    ]
+    assert required_base_images == [
+        f'{manager["depNameTemplate"]}:{groups["currentValue"]}@{groups["currentDigest"]}'
+    ]
 
 
 def test_scenario_preview_edge_cases(tmp_path: Path):
