@@ -159,7 +159,16 @@ def test_model_fields_describe_the_playground_go1():
     model = Go1Robot().model()
     assert (model.format, model.base_body, model.keyframe) == ("mjcf", "trunk", "home")
     assert model.control_dt_s == 0.02
-    assert model.sensors == ("local_linvel", "gyro", "orientation")
+    assert model.sensors == (
+        "local_linvel",
+        "gyro",
+        "orientation",
+        "range_front",
+        "range_front_left",
+        "range_front_right",
+        "range_left",
+        "range_right",
+    )
     assert model.actuators == controller.actuators()
     assert len(model.actuators) == 12 == len(set(model.actuators))
     assert model.to_config()["actuators"] == list(model.actuators)
