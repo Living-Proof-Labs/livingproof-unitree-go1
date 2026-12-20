@@ -209,17 +209,23 @@ jobs:
             -v "$RUNNER_TEMP:$RUNNER_TEMP" \
             "$RUNTIME_IMAGE" \
             -c 'set -euo pipefail; livingproof results index rebuild --store "$1"; livingproof report assemble --results-dir "$1" --output "$2"' _ "$merged" "$report"
-      - name: Assemble non-colliding PR preview overlay
+      - name: Assemble non-colliding scenario report overlay
         shell: bash
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SOURCE_SHA: ${{ needs.plan.outputs.source_sha }}
+          SOURCE_REF: ${{ github.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           INPUT_SCENARIO: ${{ inputs.scenario }}
           PR_NUMBER: ${{ needs.plan.outputs.pr_number }}
           VERIFY_RESULT: ${{ needs.verify.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
+          extra_args=()
+          if [ -n "$DEFAULT_BRANCH" ] && [ "$SOURCE_REF" = "refs/heads/$DEFAULT_BRANCH" ]; then
+            extra_args+=(--is-default-branch)
+          fi
           python tools/scenario_preview.py assemble-preview \
             --repo "$GITHUB_REPOSITORY" \
             --workflow scenarios.yml \
@@ -233,7 +239,8 @@ jobs:
             --pr-number "$PR_NUMBER" \
             --run-url "$RUN_URL" \
             --verify-result "$VERIFY_RESULT" \
-            --summary-file "$GITHUB_STEP_SUMMARY"
+            --summary-file "$GITHUB_STEP_SUMMARY" \
+            "${extra_args[@]}"
       - name: Upload PR preview overlay artifact
         if: needs.verify.result == 'success'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

@@ -241,6 +241,7 @@ def test_merge_results_and_assemble_preview_keep_prior_dispatches(tmp_path: Path
     index_html = (out / "index.html").read_text(encoding="utf-8")
     assert 'href="./200-1/"' in index_html
     assert 'href="./100-1/"' in index_html
+    assert '<a href="../">&larr; Back to PR manual preview</a>' in index_html
     assert "<code>walk-hallway@0.2.0</code>: <strong>PASS</strong>" in index_html
     assert "{'name':" not in index_html
     summary_text = summary.read_text(encoding="utf-8")
@@ -435,7 +436,8 @@ def test_scenario_preview_edge_cases(tmp_path: Path):
     assert "all packaged scenarios" in summary
     assert "`t\\|1'x 2`" in summary
     assert "UNSUPPORTED" in summary
-    assert "living-proof-labs.github.io#222" in summary
+    assert "not on the default branch" in summary
+    assert "living-proof-labs.github.io#222" not in summary
 
     # Unsafe manifest paths in index.json are ignored instead of escaping report_dir.
     unsafe_report = tmp_path / "unsafe-report"
@@ -507,3 +509,159 @@ def test_scenario_preview_edge_cases(tmp_path: Path):
         )
         is None
     )
+
+
+def test_default_branch_report_links_and_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    import os
+    import subprocess
+
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    sha = "d" * 40
+    report_dir = tmp_path / "report"
+    run_manifest = report_dir / "runs" / "run-1" / "run.json"
+    run_manifest.parent.mkdir(parents=True)
+    run_manifest.write_text(
+        json.dumps(
+            {
+                "id": "run-1",
+                "trial": {"name": "go1-mujoco-walk-hallway"},
+                "scenario": {"id": "walk-hallway", "version": "0.2.0"},
+                "verdict": "PASS",
+            }
+        ),
+        encoding="utf-8",
+    )
+    (report_dir / "index.html").write_text("<html>main</html>", encoding="utf-8")
+    (report_dir / "index.json").write_text(
+        json.dumps(
+            {
+                "runs": [
+                    {
+                        "id": "run-1",
+                        "verdict": "PASS",
+                        "manifest": "runs/run-1/run.json",
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    for label, pr_num, expect_pr_note in (
+        ("main-only", "", False),
+        ("main-with-matching-pr", "246", True),
+    ):
+        out = tmp_path / f"out-{label}"
+        summary = tmp_path / f"summary-{label}.md"
+        rc = scenario_preview.main(
+            [
+                "assemble-preview",
+                "--repo",
+                "Living-Proof-Labs/livingproof-unitree-go1",
+                "--head-sha",
+                sha,
+                "--run-id",
+                "300",
+                "--run-attempt",
+                "1",
+                "--report-dir",
+                str(report_dir),
+                "--output-dir",
+                str(out),
+                "--pr-number",
+                pr_num,
+                "--run-url",
+                "https://github.com/Living-Proof-Labs/livingproof-unitree-go1/actions/runs/300",
+                "--verify-result",
+                "success",
+                "--is-default-branch",
+                "--summary-file",
+                str(summary),
+            ]
+        )
+        assert rc == 0
+        assert (out / "300-1" / "index.html").is_file()
+        assert (out / "runs.json").is_file()
+        index_html = (out / "index.html").read_text(encoding="utf-8")
+        assert '<a href="../">&larr; Back to manual</a>' in index_html
+        assert "Back to PR manual preview" not in index_html
+        summary_text = summary.read_text(encoding="utf-8")
+        assert "https://docs.livingprooflabs.com/livingproof-unitree-go1/scenarios/" in summary_text
+        assert (
+            "https://docs.livingprooflabs.com/livingproof-unitree-go1/scenarios/300-1/"
+            in summary_text
+        )
+        assert "living-proof-labs.github.io#222" not in summary_text
+        if expect_pr_note:
+            assert (
+                "https://docs.livingprooflabs.com/livingproof-unitree-go1/pr/246/scenarios/"
+                in summary_text
+            )
+        else:
+            assert "/pr/" not in summary_text
+
+    # Non-default branch with no open PR also avoids claiming a PR manual preview.
+    orphan_html = scenario_preview.render_preview_index(
+        "Living-Proof-Labs/livingproof-unitree-go1",
+        sha,
+        [],
+        is_default_branch=False,
+        pr_number="",
+    )
+    assert '<a href="../">&larr; Back to manual</a>' in orphan_html
+    assert "Back to PR manual preview" not in orphan_html
+
+    # Execute the actual scenarios.yml step script with a stub python to confirm flag wiring.
+    doc = yaml.load(WORKFLOW.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+    step = next(
+        s
+        for s in doc["jobs"]["report"]["steps"]
+        if s.get("name") == "Assemble non-colliding scenario report overlay"
+    )
+    assert step["env"]["SOURCE_REF"] == "${{ github.ref }}"
+    assert step["env"]["DEFAULT_BRANCH"] == "${{ github.event.repository.default_branch }}"
+
+    stub_bin = tmp_path / "stub-bin"
+    stub_bin.mkdir()
+    args_file = tmp_path / "args.json"
+    stub_py = stub_bin / "python"
+    stub_py.write_text(
+        "#!/usr/bin/env python3\n"
+        "import json, os, sys\n"
+        "open(os.environ['ARGS_FILE'], 'w').write(json.dumps(sys.argv[1:]))\n",
+        encoding="utf-8",
+    )
+    stub_py.chmod(0o755)
+    for source_ref, default_branch, expected_flag in (
+        ("refs/heads/main", "main", True),
+        ("refs/heads/feature", "main", False),
+        ("refs/heads/main", "", False),
+    ):
+        if args_file.exists():
+            args_file.unlink()
+        proc = subprocess.run(
+            ["bash", "-c", step["run"]],
+            env={
+                **os.environ,
+                "PATH": f"{stub_bin}:{os.environ['PATH']}",
+                "ARGS_FILE": str(args_file),
+                "GITHUB_REPOSITORY": "Living-Proof-Labs/livingproof-unitree-go1",
+                "GITHUB_RUN_ID": "300",
+                "GITHUB_RUN_ATTEMPT": "1",
+                "GITHUB_STEP_SUMMARY": str(tmp_path / "stub-summary.md"),
+                "RUNNER_TEMP": str(tmp_path),
+                "SOURCE_SHA": sha,
+                "SOURCE_REF": source_ref,
+                "DEFAULT_BRANCH": default_branch,
+                "INPUT_SCENARIO": "",
+                "PR_NUMBER": "",
+                "VERIFY_RESULT": "success",
+                "RUN_URL": "https://example.invalid/run/300",
+            },
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert proc.returncode == 0, proc.stderr
+        recorded = json.loads(args_file.read_text(encoding="utf-8"))
+        assert ("--is-default-branch" in recorded) is expected_flag
