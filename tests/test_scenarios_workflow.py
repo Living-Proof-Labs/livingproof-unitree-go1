@@ -328,7 +328,7 @@ def test_renovate_tracks_scenarios_runtime_image():
         if step.get("with", {}).get("step") == "prepare-image" and "base-image" in step["with"]
     ]
     assert required_base_images == [
-        f'{manager["depNameTemplate"]}:{groups["currentValue"]}@{groups["currentDigest"]}'
+        f"{manager['depNameTemplate']}:{groups['currentValue']}@{groups['currentDigest']}"
     ]
 
 
