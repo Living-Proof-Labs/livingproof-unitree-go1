@@ -69,6 +69,7 @@ def test_test_workflow_runs_on_pull_request():
         "manual-previews.yml",
         "publish-pypi.yml",
         "release.yml",
+        "scenarios.yml",
         "test.yml",
     ]
 

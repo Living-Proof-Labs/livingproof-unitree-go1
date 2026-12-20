@@ -46,7 +46,8 @@ for filename in "livingproof_unitree_go1-$version-py3-none-any.whl" "livingproof
     cd "$work"
     export LIVINGPROOF_GO1_DATA_ROOT="$work/data"
     "$environment/bin/python" - "$source" "$version" <<'PY'
-from importlib.metadata import PackageNotFoundError, distribution
+from importlib.metadata import PackageNotFoundError, distribution, entry_points
+import json
 from pathlib import Path
 import sys
 
@@ -68,6 +69,23 @@ for name in ("mujoco", "livingproof-sim", "livingproof-sim-mujoco"):
     raise SystemExit(f"{name} is installed")
 for name in ("configurations/playground.json", "manifest.json", "pins.json", "robot.json", "runner.json"):
     assert (BUNDLED_DATA / name).read_bytes() == (source / name).read_bytes(), name
+expected_scenarios = {
+    path.stem: json.loads(path.read_text(encoding="utf-8"))
+    for path in sorted((source / "verifier" / "scenarios").glob("*.json"))
+}
+matches = list(entry_points(group="livingproof.robot_scenarios", name="go1"))
+assert len(matches) == 1, matches
+scenario_dir = matches[0].load()()
+scenario_configs = {
+    entry.name[:-5]: json.loads(entry.read_text(encoding="utf-8"))
+    for entry in sorted(scenario_dir.iterdir(), key=lambda item: item.name)
+    if entry.name.endswith(".json")
+}
+assert scenario_configs == expected_scenarios
+import livingproof_robot
+if hasattr(livingproof_robot, "validate_scenario_configs"):
+    assert livingproof_robot.validate_scenario_configs("go1") == expected_scenarios
+print(f"Validated {len(scenario_configs)} packaged Go1 scenario configs.")
 PY
     "$environment/bin/python" -m lpl_go1.prepare
     "$environment/bin/python" - <<'PY'

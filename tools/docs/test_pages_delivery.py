@@ -342,14 +342,26 @@ else:
         pin = assemble["uses"].removeprefix(assembler)
         self.assertRegex(pin, r"\A[0-9a-f]{40}\Z")
 
+        self.assertEqual(assemble["with"].get("overlay-workflow"), "scenarios.yml")
+        self.assertEqual(assemble["with"].get("overlay-artifact"), "pr-preview-reports")
+        self.assertEqual(assemble["with"].get("overlay-subdir"), "scenarios")
+
         previews = yaml.load(
             (ROOT / ".github/workflows/manual-previews.yml").read_text(), Loader=yaml.BaseLoader
+        )
+        self.assertEqual(
+            previews["on"]["workflow_run"]["workflows"],
+            ["Documentation", "Go1 scenario verification"],
         )
         job = previews["jobs"]["publish-previews"]
         repo = "Living-Proof-Labs/livingproof-unitree-go1"
         for expected in (
             f"github.repository == '{repo}'",
+            "github.event.workflow_run.path == '.github/workflows/docs.yml'",
             "github.event.workflow_run.event == 'pull_request'",
+            "github.event.workflow_run.path == '.github/workflows/scenarios.yml'",
+            "github.event.workflow_run.event == 'workflow_dispatch'",
+            "github.event.workflow_run.conclusion == 'success'",
             "github.event.workflow_run.head_repository.full_name == github.repository",
         ):
             self.assertIn(expected, job["if"])
@@ -371,6 +383,9 @@ else:
             {
                 "main-dir": "artifacts/docs/html",
                 "preview-workflow": "docs.yml",
+                "overlay-workflow": "scenarios.yml",
+                "overlay-artifact": "pr-preview-reports",
+                "overlay-subdir": "scenarios",
                 "output-dir": "${{ runner.temp }}/combined-site",
                 "artifact-name": "github-pages-${{ github.run_attempt }}",
             },

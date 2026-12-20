@@ -26,6 +26,8 @@ SKIP_NAME_SEARCH = {
     (ROOT / "tests/test_supported_scenarios.py").resolve(),
     # The verify job's trial document names the world. The provider does not.
     (ROOT / "tests/test_verify_job.py").resolve(),
+    # Packaged scenario verification configs and manual workflow test (#241).
+    (ROOT / "tests/test_scenarios_workflow.py").resolve(),
 }
 DECLARED_ID = {
     "manifest.json": (
@@ -126,7 +128,14 @@ def test_workflows_do_not_take_a_world_or_scenario():
     for path in sorted(workflow_dir.glob("*.yml")):
         text = path.read_text(encoding="utf-8")
         assert NAMES.search(text) is None, path.name
+        found_keys = []
         for line in text.splitlines():
             stripped = line.split("#", 1)[0]
-            match = re.match(r"^\s*-?\s*(world|worlds|scenario)\s*:", stripped)
-            assert match is None, f"{path.name}: {line}"
+            match = re.match(r"^\s*-?\s*(world|worlds|scenario|scenarios)\s*:", stripped)
+            if match:
+                found_keys.append(match.group(1))
+        if path.name == "scenarios.yml":
+            # Only the workflow_dispatch input, plan output, and verify matrix keys (#241).
+            assert found_keys == ["scenario", "scenarios", "scenario"], f"{path.name}: {found_keys}"
+            continue
+        assert found_keys == [], f"{path.name}: {found_keys}"

@@ -52,6 +52,7 @@ packages = ["src/lpl_go1"]
 "pins.json" = "lpl_go1/_data/pins.json"
 "robot.json" = "lpl_go1/_data/robot.json"
 "runner.json" = "lpl_go1/_data/runner.json"
+"verifier/scenarios" = "lpl_go1/_scenarios"
 
 [tool.uv]
 # Rebuild the editable install's metadata when the commit or the tags change.
@@ -66,3 +67,7 @@ line-length = 100
 # The robot provider the verifier loads by name: livingproof_robot.load_robot("go1").
 [project.entry-points."livingproof.robots"]
 go1 = "lpl_go1.robot:make_robot"
+
+# Packaged scenario verification configs: livingproof_robot.load_scenario_configs("go1").
+[project.entry-points."livingproof.robot_scenarios"]
+go1 = "lpl_go1.scenarios:scenario_configs_dir"

@@ -31,6 +31,11 @@ def installed_site(tmp_path_factory):
     with zipfile.ZipFile(wheel) as archive:
         for name in PROFILES:
             assert archive.read(f"lpl_go1/_data/{name}") == (ROOT / name).read_bytes()
+        expected_scenarios = sorted((ROOT / "verifier" / "scenarios").glob("*.json"))
+        assert len(expected_scenarios) == 7
+        for path in expected_scenarios:
+            assert archive.read(f"lpl_go1/_scenarios/{path.name}") == path.read_bytes()
+        assert not any(name.startswith("lpl_go1/_data/scenarios") for name in archive.namelist())
         assert not any("/.cache/" in name for name in archive.namelist())
 
     site = folder / "site"
