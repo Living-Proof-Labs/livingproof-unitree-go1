@@ -154,13 +154,17 @@ def test_renovate_tracks_overlay_base_image_alongside_compose_and_action():
     assert rules[0]["allowedVersions"] == r"/^[0-9]+\.[0-9]+\.[0-9]+$/"
 
 
-def test_renovate_waits_for_the_four_pins_of_one_go1_release():
+def test_renovate_waits_for_all_pins_of_one_go1_release():
     renovate = json.loads((ROOT / "renovate.json").read_text(encoding="utf-8"))
-    rules = [rule for rule in renovate["packageRules"] if rule.get("minimumGroupSize") == 4]
+    rules = [rule for rule in renovate["packageRules"] if rule.get("minimumGroupSize") == 7]
     assert len(rules) == 1
     rule = rules[0]
     assert set(rule["matchManagers"]) == {"github-actions", "custom.regex", "docker-compose"}
-    assert set(rule["matchFileNames"]) == {".github/workflows/test.yml", "compose.yaml"}
+    assert set(rule["matchFileNames"]) == {
+        ".github/workflows/test.yml",
+        ".github/workflows/scenarios.yml",
+        "compose.yaml",
+    }
     assert set(rule["matchPackageNames"]) == {
         "Living-Proof-Labs/livingproof",
         "ghcr.io/living-proof-labs/livingproof",

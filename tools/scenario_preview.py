@@ -40,6 +40,7 @@ DISPATCH_DIR_RE = re.compile(r"^[1-9][0-9]*-[1-9][0-9]*$")
 MAX_PRIOR_DISPATCHES = 19
 MAX_PRIOR_FILES = 5000
 MAX_PRIOR_BYTES = 250 * 1024 * 1024
+MAX_RUNS_JSON_BYTES = 5 * 1024 * 1024
 PAGE_SIZE = 100
 MAX_PAGES = 10
 
@@ -323,11 +324,26 @@ def extract_prior_dispatches(
             posix = PurePosixPath(info.filename)
             if not posix.parts or ".." in posix.parts or posix.is_absolute():
                 raise ScenarioPreviewError(f"Unsafe path in prior artifact: {info.filename!r}")
-            if posix.parts[0] == "runs.json" and len(posix.parts) == 1 and not info.is_dir():
-                if info.file_size > max_bytes:
+            if (
+                posix.parts[0] == "runs.json"
+                and len(posix.parts) == 1
+                and not info.is_dir()
+                and file_type != stat.S_IFDIR
+            ):
+                if info.file_size > MAX_RUNS_JSON_BYTES:
                     raise ScenarioPreviewError("Prior runs.json exceeds extraction size limit.")
+                chunks: list[bytes] = []
+                read_total = 0
+                with zf.open(info, "r") as src:
+                    while chunk := src.read(65536):
+                        read_total += len(chunk)
+                        if read_total > MAX_RUNS_JSON_BYTES:
+                            raise ScenarioPreviewError(
+                                "Prior runs.json exceeds extraction size limit."
+                            )
+                        chunks.append(chunk)
                 try:
-                    loaded = json.loads(zf.read(info).decode("utf-8"))
+                    loaded = json.loads(b"".join(chunks).decode("utf-8"))
                 except (UnicodeDecodeError, json.JSONDecodeError):
                     loaded = []
                 if isinstance(loaded, list):
@@ -381,7 +397,13 @@ def extract_prior_dispatches(
             and dirname == f"{rid}-{att}"
             and dirname not in by_dir
         ):
-            by_dir[dirname] = {**item, "run_id": rid, "run_attempt": att}
+            raw_results = item.get("results")
+            results = (
+                [row for row in raw_results if isinstance(row, dict)]
+                if isinstance(raw_results, list)
+                else []
+            )
+            by_dir[dirname] = {**item, "run_id": rid, "run_attempt": att, "results": results}
     for dirname in kept:
         if dirname not in by_dir:
             rid, att = dirname.split("-", 1)
@@ -434,13 +456,56 @@ def find_prior_overlay_url(
         artifacts.sort(key=lambda a: int(a.get("id") or 0), reverse=True)
         for item in artifacts:
             url = item.get("archive_download_url")
-            if isinstance(url, str) and url.strip():
+            if isinstance(url, str) and url.startswith("https://"):
                 return url
     return None
 
 
+def _read_manifest_for_entry(report_dir: Path, manifest_rel: Any) -> dict[str, Any]:
+    """Safely read a run manifest referenced by index.json, returning {} if unsafe/missing."""
+    if not isinstance(manifest_rel, str) or not manifest_rel:
+        return {}
+    if "\x00" in manifest_rel or "\\" in manifest_rel:
+        return {}
+    posix = PurePosixPath(manifest_rel)
+    win = PureWindowsPath(manifest_rel)
+    if posix.is_absolute() or win.is_absolute() or win.drive or ".." in posix.parts:
+        return {}
+    root = report_dir.resolve()
+    candidate = report_dir / Path(*posix.parts)
+    for part in (candidate, *candidate.parents):
+        if part == report_dir:
+            break
+        if part.is_symlink():
+            return {}
+    resolved = candidate.resolve()
+    if root not in resolved.parents or not resolved.is_file():
+        return {}
+    try:
+        loaded = json.loads(resolved.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return {}
+    return loaded if isinstance(loaded, dict) else {}
+
+
+def _format_scenario_label(raw_scenario: Any) -> str:
+    if isinstance(raw_scenario, Mapping):
+        scenario_id = str(raw_scenario.get("id") or "")
+        version = raw_scenario.get("version")
+        if scenario_id and version:
+            return f"{scenario_id}@{version}"
+        return scenario_id
+    return str(raw_scenario or "")
+
+
+def _format_trial_label(raw_trial: Any) -> str:
+    if isinstance(raw_trial, Mapping):
+        return str(raw_trial.get("name") or "")
+    return str(raw_trial or "")
+
+
 def summarize_report_index(report_dir: Path) -> list[dict[str, str]]:
-    """Extract lightweight verdict rows from a Reporter-assembled index.json."""
+    """Extract lightweight verdict rows from a Reporter-assembled index.json and run.json."""
     index_path = report_dir / "index.json"
     if not index_path.is_file():
         raise ScenarioPreviewError(f"Assembled report missing index.json: {report_dir}")
@@ -453,18 +518,20 @@ def summarize_report_index(report_dir: Path) -> list[dict[str, str]]:
         if not isinstance(item, dict):
             continue
         raw_scenario = item.get("scenario")
-        if isinstance(raw_scenario, dict):
-            scenario_label = str(raw_scenario.get("id") or "")
-            if raw_scenario.get("version"):
-                scenario_label = f"{scenario_label}@{raw_scenario['version']}"
-        else:
-            scenario_label = str(raw_scenario or "")
+        raw_trial = item.get("trial")
+        manifest: dict[str, Any] = {}
+        if raw_scenario is None or raw_trial is None:
+            manifest = _read_manifest_for_entry(report_dir, item.get("manifest"))
+        if raw_scenario is None:
+            raw_scenario = manifest.get("scenario")
+        if raw_trial is None:
+            raw_trial = manifest.get("trial")
         rows.append(
             {
-                "id": str(item.get("id") or ""),
-                "trial": str(item.get("trial") or ""),
-                "scenario": scenario_label,
-                "verdict": str(item.get("verdict") or "UNKNOWN"),
+                "id": str(item.get("id") or manifest.get("id") or ""),
+                "trial": _format_trial_label(raw_trial),
+                "scenario": _format_scenario_label(raw_scenario),
+                "verdict": str(item.get("verdict") or manifest.get("verdict") or "UNKNOWN"),
             }
         )
     return rows
@@ -551,6 +618,11 @@ def render_preview_index(repo: str, head_sha: str, dispatches: list[dict[str, An
 """
 
 
+def _md_code_cell(value: str) -> str:
+    cleaned = value.replace("\r", " ").replace("\n", " ").replace("|", "\\|").replace("`", "'")
+    return f"`{cleaned}`"
+
+
 def render_summary(
     *,
     head_sha: str,
@@ -565,11 +637,12 @@ def render_summary(
 ) -> str:
     """Render a Markdown summary for GITHUB_STEP_SUMMARY."""
     dirname = f"{run_id}-{run_attempt}"
+    display_filter = scenario_filter.strip() or "all packaged scenarios"
     lines = [
         "### Go1 scenario verification",
         "",
         f"- Commit: `{head_sha}`",
-        f"- Scenario filter: `{scenario_filter or 'all packaged scenarios'}`",
+        f"- Scenario filter: {_md_code_cell(display_filter)}",
         f"- Verify matrix result: `{verify_result}`",
         f"- Workflow run: {run_url}",
         "",
@@ -602,7 +675,8 @@ def render_summary(
     if results:
         for row in results:
             lines.append(
-                f"| `{row['scenario']}` | `{row['trial']}` | `{row['verdict']}` | `{row['id']}` |"
+                f"| {_md_code_cell(row['scenario'])} | {_md_code_cell(row['trial'])} | "
+                f"{_md_code_cell(row['verdict'])} | {_md_code_cell(row['id'])} |"
             )
     else:
         lines.append("| (none recorded) | — | — | — |")

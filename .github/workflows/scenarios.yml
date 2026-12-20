@@ -227,7 +227,7 @@ jobs:
             --head-sha "$SOURCE_SHA" \
             --run-id "$GITHUB_RUN_ID" \
             --run-attempt "$GITHUB_RUN_ATTEMPT" \
-            --scenario-filter "$INPUT_SCENARIO" \
+            --scenario-filter="$INPUT_SCENARIO" \
             --report-dir "$RUNNER_TEMP/scenario-report" \
             --output-dir "$RUNNER_TEMP/pr-preview-reports" \
             --pr-number "$PR_NUMBER" \

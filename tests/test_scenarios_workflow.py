@@ -156,7 +156,19 @@ def test_merge_results_and_assemble_preview_keep_prior_dispatches(tmp_path: Path
     prior_bytes = prior_buf.getvalue()
 
     report_dir = tmp_path / "report"
-    report_dir.mkdir()
+    run_manifest = report_dir / "runs" / "run-1" / "run.json"
+    run_manifest.parent.mkdir(parents=True)
+    run_manifest.write_text(
+        json.dumps(
+            {
+                "id": "run-1",
+                "trial": {"name": "go1-mujoco-walk-hallway"},
+                "scenario": {"id": "walk-hallway", "version": "0.2.0", "sha256": "0" * 64},
+                "verdict": "PASS",
+            }
+        ),
+        encoding="utf-8",
+    )
     (report_dir / "index.html").write_text("<html>current</html>", encoding="utf-8")
     (report_dir / "index.json").write_text(
         json.dumps(
@@ -164,9 +176,9 @@ def test_merge_results_and_assemble_preview_keep_prior_dispatches(tmp_path: Path
                 "runs": [
                     {
                         "id": "run-1",
-                        "trial": "go1-mujoco-walk-hallway",
-                        "scenario": {"id": "walk-hallway", "version": "0.2.0"},
+                        "trial": {"name": "go1-mujoco-walk-hallway"},
                         "verdict": "PASS",
+                        "manifest": "runs/run-1/run.json",
                     }
                 ]
             }
@@ -229,12 +241,15 @@ def test_merge_results_and_assemble_preview_keep_prior_dispatches(tmp_path: Path
     index_html = (out / "index.html").read_text(encoding="utf-8")
     assert 'href="./200-1/"' in index_html
     assert 'href="./100-1/"' in index_html
+    assert "<code>walk-hallway@0.2.0</code>: <strong>PASS</strong>" in index_html
+    assert "{'name':" not in index_html
     summary_text = summary.read_text(encoding="utf-8")
     expected_url = (
         "https://docs.livingprooflabs.com/livingproof-unitree-go1/pr/260/scenarios/200-1/"
     )
     assert expected_url in summary_text
-    assert "`PASS`" in summary_text
+    assert "| `walk-hallway@0.2.0` | `go1-mujoco-walk-hallway` | `PASS` | `run-1` |" in summary_text
+    assert "{'name':" not in summary_text
 
 
 def test_extract_prior_dispatches_rejects_traversal_and_symlinks(tmp_path: Path):
@@ -410,12 +425,85 @@ def test_scenario_preview_edge_cases(tmp_path: Path):
         head_sha=sha,
         run_id="100",
         run_attempt="1",
-        scenario_filter="",
-        results=[{"id": "r1", "trial": "t1", "scenario": "s1", "verdict": "UNSUPPORTED"}],
+        scenario_filter="   ",
+        results=[{"id": "r1", "trial": "t|1`x\n2", "scenario": "s1", "verdict": "UNSUPPORTED"}],
         verify_result="success",
         base_preview_url="https://docs.livingprooflabs.com/livingproof-unitree-go1",
         pr_number="",
         run_url="https://example.invalid/run/100",
     )
+    assert "all packaged scenarios" in summary
+    assert "`t\\|1'x 2`" in summary
     assert "UNSUPPORTED" in summary
     assert "living-proof-labs.github.io#222" in summary
+
+    # Unsafe manifest paths in index.json are ignored instead of escaping report_dir.
+    unsafe_report = tmp_path / "unsafe-report"
+    unsafe_report.mkdir()
+    secret = tmp_path / "secret.json"
+    secret.write_text(json.dumps({"scenario": {"id": "leak", "version": "1.0.0"}}))
+    (unsafe_report / "index.json").write_text(
+        json.dumps(
+            {
+                "runs": [
+                    {
+                        "id": "r1",
+                        "trial": {"name": "t1"},
+                        "verdict": "PASS",
+                        "manifest": "../secret.json",
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    rows = scenario_preview.summarize_report_index(unsafe_report)
+    assert rows == [{"id": "r1", "trial": "t1", "scenario": "", "verdict": "PASS"}]
+
+    # Non-list or non-dict results entries in prior runs.json are sanitized safely.
+    bad_results_zip = io.BytesIO()
+    with zipfile.ZipFile(bad_results_zip, "w") as zf:
+        zf.writestr("100-1/index.html", "ok")
+        zf.writestr(
+            "runs.json",
+            json.dumps(
+                [{"dir": "100-1", "run_id": "100", "run_attempt": "1", "results": ["bad", 123]}]
+            ),
+        )
+    meta2, _ = scenario_preview.extract_prior_dispatches(
+        bad_results_zip.getvalue(), tmp_path / "prior-bad-results", exclude_dir="200-1"
+    )
+    assert meta2[0]["results"] == []
+
+    # find_prior_overlay_url skips non-https download URLs.
+    def non_https_get(url: str):
+        if "/runs?" in url:
+            return {
+                "workflow_runs": [
+                    {
+                        "id": 100,
+                        "run_attempt": 1,
+                        "head_sha": sha,
+                        "conclusion": "success",
+                        "event": "workflow_dispatch",
+                        "head_repository": {"full_name": repo},
+                    }
+                ]
+            }
+        return {
+            "artifacts": [
+                {
+                    "id": 1,
+                    "name": "pr-preview-reports",
+                    "expired": False,
+                    "archive_download_url": "http://example.invalid/insecure.zip",
+                }
+            ]
+        }
+
+    assert (
+        scenario_preview.find_prior_overlay_url(
+            repo, "scenarios.yml", "pr-preview-reports", sha, 200, non_https_get
+        )
+        is None
+    )
