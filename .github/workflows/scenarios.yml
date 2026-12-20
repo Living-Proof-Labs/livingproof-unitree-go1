@@ -1,0 +1,249 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Go1 scenario verification
+
+# Manual, non-blocking verification workflow (#241).
+# Runs the packaged scenario configs from the candidate Go1 wheel overlaid onto
+# the pinned livingproof runtime image, completely separate from test.yml and
+# the required "Robot verification gate".
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Optional scenario ID to run (leave blank to run all packaged Go1 scenarios)
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  RUNTIME_IMAGE: ghcr.io/living-proof-labs/livingproof:17.8.2@sha256:df7fc4725018f4723ed524afc832f46bd4fa47337b27d82b0df4002bf3fe139c
+
+jobs:
+  plan:
+    name: Plan scenario runs
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      scenarios: ${{ steps.select.outputs.scenarios }}
+      source_sha: ${{ steps.source.outputs.sha }}
+      pr_number: ${{ steps.pr.outputs.pr_number }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12.16'
+      - name: Record checked-out commit
+        id: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Build and install candidate Go1 wheel without dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/go1-wheel" .
+          python -m venv "$RUNNER_TEMP/go1-plan-venv"
+          "$RUNNER_TEMP/go1-plan-venv/bin/pip" install --no-deps "$RUNNER_TEMP"/go1-wheel/*.whl
+      - name: Select packaged scenarios from candidate wheel
+        id: select
+        shell: bash
+        env:
+          INPUT_SCENARIO: ${{ inputs.scenario }}
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/go1-plan-venv/bin/python" tools/scenario_preview.py select-scenarios \
+            --robot go1 \
+            --scenario "$INPUT_SCENARIO" \
+            --github-output "$GITHUB_OUTPUT"
+      - name: Look up open same-repository PR for preview link
+        id: pr
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: |
+          set -euo pipefail
+          python tools/scenario_preview.py find-pr \
+            --repo "$GITHUB_REPOSITORY" \
+            --head-sha "$SOURCE_SHA" \
+            --github-output "$GITHUB_OUTPUT"
+
+  verify:
+    name: Verify (${{ matrix.scenario }})
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: ${{ fromJSON(needs.plan.outputs.scenarios) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.plan.outputs.source_sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12.16'
+      - name: Build the candidate Go1 wheel
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/go1-wheel" .
+          (cd "$RUNNER_TEMP/go1-wheel" && sha256sum *.whl > SHA256SUMS)
+      - name: Overlay candidate Go1 wheel onto pinned Living Proof image
+        id: image
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@fb34f8fff0d86d57d3f9e816125187a8191fb99f # v17.8.2
+        with:
+          step: prepare-image
+          base-image: ${{ env.RUNTIME_IMAGE }}
+          wheel-dir: ${{ runner.temp }}/go1-wheel
+          env: |
+            LIVINGPROOF_GO1_DATA_ROOT=/opt/livingproof-go1
+          post-install: python -m lpl_go1.prepare
+          writable-dirs: /opt/livingproof-go1/.cache/go1-model
+      - name: Put the overlaid image command first on PATH
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@fb34f8fff0d86d57d3f9e816125187a8191fb99f # v17.8.2
+        with:
+          step: setup-shim
+          image: ${{ steps.image.outputs.image }}
+      - name: Export packaged scenario config from the overlaid image
+        shell: bash
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+          SCENARIO_ID: ${{ matrix.scenario }}
+        run: |
+          set -euo pipefail
+          out_dir="$RUNNER_TEMP/go1-config"
+          mkdir -p "$out_dir"
+          docker run --rm --entrypoint python \
+            --user "$(id -u):$(id -g)" \
+            -v "$PWD:/work:ro" \
+            -v "$out_dir:/out" \
+            "$IMAGE" \
+            /work/tools/scenario_preview.py write-config \
+            --robot go1 \
+            --scenario "$SCENARIO_ID" \
+            --output-dir /out
+      - name: Run verify-action with the go1 robot
+        id: verify
+        uses: Living-Proof-Labs/verify-action@cf39ddb5f71eeb0a1746c751255e49742b0575b3 # v2.0.7
+        with:
+          config: ${{ runner.temp }}/go1-config/${{ matrix.scenario }}.json
+          evaluators: verifier/evaluator.json verifier/scenario-evaluator.json
+          output: ${{ runner.temp }}/go1-results-${{ matrix.scenario }}
+          robot: go1
+          sim: mujoco
+          commit: ${{ needs.plan.outputs.source_sha }}
+      - name: Upload short-lived results for report assembly
+        if: always() && steps.verify.outputs.run_id != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: livingproof-results-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.scenario }}
+          path: ${{ runner.temp }}/go1-results-${{ matrix.scenario }}
+          if-no-files-found: error
+          retention-days: 1
+      - name: Require a recorded run
+        env:
+          RUN_ID: ${{ steps.verify.outputs.run_id }}
+          RUN_JSON: ${{ steps.verify.outputs.run_json }}
+          VERDICT: ${{ steps.verify.outputs.verdict }}
+          SCENARIO_ID: ${{ matrix.scenario }}
+        run: |
+          set -euo pipefail
+          if [ -z "$RUN_ID" ] || [ -z "$RUN_JSON" ] || [ ! -s "$RUN_JSON" ]; then
+            echo "No recorded run for $SCENARIO_ID: run_id='$RUN_ID' run_json='$RUN_JSON'" >&2
+            exit 1
+          fi
+          echo "Recorded $SCENARIO_ID: run_id=$RUN_ID verdict=$VERDICT"
+
+  report:
+    name: Assemble preview report
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    needs: [plan, verify]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.plan.outputs.source_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12.16'
+      - name: Download this dispatch's recorded results
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: livingproof-results-${{ github.run_id }}-${{ github.run_attempt }}-*
+          path: ${{ runner.temp }}/go1-results-raw
+      # report-action currently delegates to results-github-actions, which filters
+      # workflow_dispatch runs to the default branch (see
+      # livingproof-results-github-actions#66). Assemble directly from this
+      # dispatch's recorded results using the pinned livingproof image so
+      # PR-branch dispatches publish real reports.
+      - name: Merge results and assemble static report
+        shell: bash
+        run: |
+          set -euo pipefail
+          raw="$RUNNER_TEMP/go1-results-raw"
+          merged="$RUNNER_TEMP/go1-results-merged"
+          report="$RUNNER_TEMP/scenario-report"
+          python tools/scenario_preview.py merge-results --raw-dir "$raw" --merged-dir "$merged"
+          mkdir -p "$report"
+          docker run --rm --entrypoint bash \
+            --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp \
+            -v "$RUNNER_TEMP:$RUNNER_TEMP" \
+            "$RUNTIME_IMAGE" \
+            -c 'set -euo pipefail; livingproof results index rebuild --store "$1"; livingproof report assemble --results-dir "$1" --output "$2"' _ "$merged" "$report"
+      - name: Assemble non-colliding PR preview overlay
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ needs.plan.outputs.source_sha }}
+          INPUT_SCENARIO: ${{ inputs.scenario }}
+          PR_NUMBER: ${{ needs.plan.outputs.pr_number }}
+          VERIFY_RESULT: ${{ needs.verify.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          python tools/scenario_preview.py assemble-preview \
+            --repo "$GITHUB_REPOSITORY" \
+            --workflow scenarios.yml \
+            --artifact pr-preview-reports \
+            --head-sha "$SOURCE_SHA" \
+            --run-id "$GITHUB_RUN_ID" \
+            --run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --scenario-filter="$INPUT_SCENARIO" \
+            --report-dir "$RUNNER_TEMP/scenario-report" \
+            --output-dir "$RUNNER_TEMP/pr-preview-reports" \
+            --pr-number "$PR_NUMBER" \
+            --run-url "$RUN_URL" \
+            --verify-result "$VERIFY_RESULT" \
+            --summary-file "$GITHUB_STEP_SUMMARY"
+      - name: Upload PR preview overlay artifact
+        if: needs.verify.result == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pr-preview-reports
+          path: ${{ runner.temp }}/pr-preview-reports
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+      - name: Fail if verify matrix hit a tooling error
+        env:
+          VERIFY_RESULT: ${{ needs.verify.result }}
+        run: test "$VERIFY_RESULT" = success

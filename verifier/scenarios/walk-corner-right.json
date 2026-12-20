@@ -1,0 +1,20 @@
+{
+  "format": "livingproof-verifier-config/2.0.0",
+  "trial": {
+    "name": "go1-mujoco-walk-corner-right",
+    "configuration": "playground",
+    "scenario": "walk-corner-right@0.2.0",
+    "world": {
+      "id": "hallway-corner",
+      "version": "0.3.0"
+    },
+    "duration_s": 27,
+    "command": {
+      "velocity_command": [
+        0.5,
+        0,
+        0
+      ]
+    }
+  }
+}

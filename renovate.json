@@ -23,6 +23,16 @@
       "depNameTemplate": "ghcr.io/living-proof-labs/livingproof",
       "datasourceTemplate": "docker",
       "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github\\/workflows\\/scenarios\\.yml$/"],
+      "matchStrings": [
+        "(?:^|\\r?\\n)[ \\t]+RUNTIME_IMAGE:[ \\t]+ghcr\\.io/living-proof-labs/livingproof:(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)@(?<currentDigest>sha256:[0-9a-f]{64})[ \\t]*(?:\\r?\\n|$)"
+      ],
+      "depNameTemplate": "ghcr.io/living-proof-labs/livingproof",
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "semver"
     }
   ],
   "packageRules": [
@@ -37,7 +47,7 @@
     },
     {
       "description": [
-        "Wait for both Go1 action references and both image digests for the same Living Proof release."
+        "Wait for all Go1 Living Proof action references and image digests for the same release."
       ],
       "matchManagers": [
         "github-actions",
@@ -46,6 +56,7 @@
       ],
       "matchFileNames": [
         ".github/workflows/test.yml",
+        ".github/workflows/scenarios.yml",
         "compose.yaml"
       ],
       "matchPackageNames": [
@@ -59,7 +70,7 @@
       ],
       "groupName": "Go1 Living Proof {{newMajor}}.{{newMinor}}.{{newPatch}}",
       "groupSlug": "go1-living-proof-{{newMajor}}.{{newMinor}}.{{newPatch}}",
-      "minimumGroupSize": 4
+      "minimumGroupSize": 7
     }
   ]
 }
