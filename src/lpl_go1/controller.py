@@ -22,6 +22,7 @@ from xml.sax.saxutils import quoteattr
 from lpl_go1 import ROOT
 from lpl_go1.pins import load_pins, local, sha256
 from lpl_go1.policy import ObsTerm, PolicyRunner, PolicySpec
+from lpl_go1.steering import RANGE_SENSOR_BODY, RANGE_SENSOR_SITES, RANGE_SENSORS, RANGE_SITE_POS
 
 CONFIGURATION = "playground"
 POLICY = "mujoco_playground/experimental/sim2sim/onnx/go1_policy.onnx"
@@ -38,7 +39,8 @@ ACTUATOR_COUNT = 12
 LINVEL_SENSOR = "local_linvel"
 GYRO_SENSOR = "gyro"
 ORIENTATION_SENSOR = "orientation"
-SENSORS = (LINVEL_SENSOR, GYRO_SENSOR, ORIENTATION_SENSOR)
+IMU_SENSORS = (LINVEL_SENSOR, GYRO_SENSOR, ORIENTATION_SENSOR)
+SENSORS = (*IMU_SENSORS, *RANGE_SENSORS)
 
 # Free-joint pose (x, y, z, quaternion w x y z) of the Playground ``home`` keyframe.
 # The keyframe is defined in scene_mjx_feetonly_flat_terrain.xml. The robot MJCF it
@@ -149,6 +151,42 @@ def _numbers(values) -> str:
     return " ".join(format(float(value), ".12g") for value in values)
 
 
+def _described_xml_from_pinned(robot_xml: Path, qpos: str, ctrl: str) -> str:
+    """Build the self-contained MJCF adding rangefinder sites/sensors and the keyframe."""
+    tree = ET.parse(robot_xml)
+    xml_root = tree.getroot()
+    xml_dir = robot_xml.parent.resolve()
+    for element in xml_root.iter():
+        file_attr = element.attrib.get("file")
+        if file_attr and not Path(file_attr).is_absolute():
+            element.attrib["file"] = (xml_dir / file_attr).resolve().as_posix()
+
+    sensor_body = xml_root.find(f".//body[@name={RANGE_SENSOR_BODY!r}]")
+    if sensor_body is None:
+        raise ValueError(f"pinned model {robot_xml} has no body named {RANGE_SENSOR_BODY!r}")
+    for name, zaxis in RANGE_SENSOR_SITES:
+        ET.SubElement(
+            sensor_body,
+            "site",
+            name=name,
+            pos=RANGE_SITE_POS,
+            zaxis=zaxis,
+            size="0.01",
+        )
+
+    sensor_block = xml_root.find("sensor")
+    if sensor_block is None:
+        sensor_block = ET.SubElement(xml_root, "sensor")
+    for name, _ in RANGE_SENSOR_SITES:
+        ET.SubElement(sensor_block, "rangefinder", name=name, site=name)
+
+    keyframe_block = ET.SubElement(xml_root, "keyframe")
+    ET.SubElement(keyframe_block, "key", name=KEYFRAME, qpos=qpos, ctrl=ctrl)
+
+    serialized = ET.tostring(xml_root, encoding="unicode")
+    return f"<!-- source: {robot_xml.resolve().as_posix()} -->\n{serialized}\n"
+
+
 def described_model(root: Path = ROOT) -> tuple[Path, str]:
     """The MJCF a simulator loads: the pinned robot file plus the ``home`` keyframe.
 
@@ -162,14 +200,17 @@ def described_model(root: Path = ROOT) -> tuple[Path, str]:
     robot_xml, _digest = pinned(MODEL, root)
     qpos = _numbers((*HOME_FREE, *HOME_POSE))
     ctrl = _numbers(HOME_POSE)
-    body = (
-        '<mujoco model="go1">\n'
-        f"  <include file={quoteattr(robot_xml.resolve().as_posix())}/>\n"
-        "  <keyframe>\n"
-        f"    <key name={quoteattr(KEYFRAME)} qpos={quoteattr(qpos)} ctrl={quoteattr(ctrl)}/>\n"
-        "  </keyframe>\n"
-        "</mujoco>\n"
-    )
+    if robot_xml.is_file():
+        body = _described_xml_from_pinned(robot_xml, qpos, ctrl)
+    else:
+        body = (
+            '<mujoco model="go1">\n'
+            f"  <include file={quoteattr(robot_xml.resolve().as_posix())}/>\n"
+            "  <keyframe>\n"
+            f"    <key name={quoteattr(KEYFRAME)} qpos={quoteattr(qpos)} ctrl={quoteattr(ctrl)}/>\n"
+            "  </keyframe>\n"
+            "</mujoco>\n"
+        )
     raw = body.encode("utf-8")
     digest = hashlib.sha256(raw).hexdigest()
     directory = Path(root) / MODEL_DESCRIPTION_DIR
