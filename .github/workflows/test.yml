@@ -100,7 +100,7 @@ jobs:
           image: ${{ steps.image.outputs.image }}
       - name: Run verify-action with the go1 robot
         id: verify
-        uses: Living-Proof-Labs/verify-action@5bc6924fb36fb497976cdeb8a48527bcc7e3cb1b # v2.0.8
+        uses: Living-Proof-Labs/verify-action@92bfed913399749cbb32bf24c174fd1fc95756c6 # v2.0.10
         with:
           config: verifier/verifier.json
           output: ${{ runner.temp }}/go1-verify-results
