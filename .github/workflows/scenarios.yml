@@ -138,7 +138,7 @@ jobs:
             --output-dir /out
       - name: Run verify-action with the go1 robot
         id: verify
-        uses: Living-Proof-Labs/verify-action@92bfed913399749cbb32bf24c174fd1fc95756c6 # v2.0.10
+        uses: Living-Proof-Labs/verify-action@bf3f348c1c04a1555bd0f87494625040d4b6bf11 # v2.0.11
         with:
           config: ${{ runner.temp }}/go1-config/${{ matrix.scenario }}.json
           evaluators: verifier/evaluator.json verifier/scenario-evaluator.json
