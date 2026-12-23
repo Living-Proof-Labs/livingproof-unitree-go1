@@ -35,6 +35,12 @@ DECLARED_ID = {
         '"walk-corner"',
         '"walk-corner-left"',
         '"walk-corner-right"',
+        '"walk-hallway-coaming-step-over"',
+        '"walk-hallway-threshold-5cm"',
+        '"walk-hallway-threshold-15cm"',
+        '"walk-hallway-doorway-90cm"',
+        '"walk-hallway-doorway-80cm"',
+        '"walk-hallway-watertight-doorway"',
     )
 }
 # Names of scenarios and worlds. The search is case-insensitive.
