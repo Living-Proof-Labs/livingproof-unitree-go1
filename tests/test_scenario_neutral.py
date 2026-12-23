@@ -52,7 +52,7 @@ SKIP_DIRS = {
     ".pytest_cache",
     ".ruff_cache",
 }
-BINARY_SUFFIXES = {".npz", ".stl", ".png", ".jpg", ".gif", ".webp", ".pyc"}
+BINARY_SUFFIXES = {".mcap", ".npz", ".stl", ".png", ".jpg", ".gif", ".webp", ".pyc"}
 
 
 def _legacy(path: Path) -> bool:

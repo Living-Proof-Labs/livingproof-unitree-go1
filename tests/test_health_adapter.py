@@ -466,7 +466,7 @@ def test_health_is_advisory_and_preserves_recorded_snapshots(tmp_path):
 def test_live_and_replay_paths_agree_on_real_recordings(simulator, tmp_path):
     directory = _pair_dir(tmp_path, simulator)
     samples = _sim(directory / "sim-observations.mcap")
-    behavior = {"scenario": "walk-hallway"}
+    behavior = {"scenario": "straight-walk"}
     out = list(
         replay_health(
             samples,
