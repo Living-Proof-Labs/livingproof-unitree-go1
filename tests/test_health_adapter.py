@@ -33,7 +33,8 @@ from livingproof_health.recording import (
 )
 from livingproof_health.snapshots import Replay
 
-from lpl_go1 import ROOT
+from lpl_go1 import BUNDLED_DATA, ROOT
+from lpl_go1 import health as health_mod
 from lpl_go1.health import _ACTUATOR_TO_JOINT, Go1HealthAdapter, tilt_degrees
 
 DATA = Path(__file__).parent / "data" / "health"
@@ -117,12 +118,30 @@ def test_upright_thresholds_carry_playground_heights_with_sources():
     assert set(bounds) == {"nominal_base_height.playground", "fall_base_height.playground"}
     assert bounds["nominal_base_height.playground"].value == 0.278
     assert bounds["fall_base_height.playground"].value == 0.18
-    profile = json.loads((ROOT / "configurations" / "playground.json").read_text())
+    base = BUNDLED_DATA if BUNDLED_DATA.is_dir() else ROOT
+    profile = json.loads((base / "configurations" / "playground.json").read_text())
     for name, bound in bounds.items():
         key, configuration = name.split(".")
         assert bound.value == profile["locomotion"][key]["value"]
         assert bound.source and configuration in bound.source and key in bound.source
         assert bound.unit == "m" and bound.comparison == ">="
+
+
+def test_adapter_reads_bundled_configuration_when_runtime_root_is_unprepared(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    bundled = tmp_path / "bundled"
+    cfg = bundled / "configurations"
+    cfg.mkdir(parents=True)
+    (cfg / "playground.json").write_bytes(
+        (ROOT / "configurations" / "playground.json").read_bytes()
+    )
+    monkeypatch.setattr(health_mod, "BUNDLED_DATA", bundled)
+    monkeypatch.setattr(health_mod, "ROOT", tmp_path / "unprepared-root")
+    declared = Go1HealthAdapter().declared_items()
+    assert any(item.id == "upright" for item in declared)
+    sample = _sim(DATA / "mujoco-go1-sim.mcap")[0]
+    assert _evaluate(sample)["upright"]["status"] == "nominal"
 
 
 # --- upright / posture ------------------------------------------------------------------
@@ -157,6 +176,7 @@ def test_on_side_synthetic_reports_tilt_near_90_degrees():
     sample = _sim(DATA / "mujoco-go1-sim.mcap")[0]
     half = math.sqrt(0.5)
     assert tilt_degrees({"w": half, "x": half, "y": 0.0, "z": 0.0}) == pytest.approx(90)
+    assert tilt_degrees({"w": 1e200, "x": 1e200, "y": 0.0, "z": 0.0}) == pytest.approx(90)
     upright = _evaluate(_fallen(sample, on_side=True))["upright"]
     assert upright["status"] == "attention"
     assert upright["value"]["tilt_deg"] == pytest.approx(90)
@@ -275,6 +295,31 @@ def test_joint_tracking_accepts_direct_joint_names_and_reports_partial():
     assert tracking["value"]["joints_missing"] == ["missing_actuator"]
 
 
+def test_joint_tracking_flags_duplicate_alias_and_non_string_keys():
+    sample = deepcopy(_sim(DATA / "mujoco-go1-sim.mcap")[0])
+    sample["items"]["actuator_targets"] = {
+        "FR_hip": 1.1,
+        "FR_hip_joint": 0.1,
+    }
+    tracking = _evaluate(sample)["joint_tracking"]
+    assert tracking["status"] == "partial"
+    assert tracking["value"]["joints_compared"] == 1
+    assert tracking["value"]["max_abs_error_rad"] == pytest.approx(1.0)
+    assert "duplicate target aliases" in tracking["reason"]
+
+    # Direct adapter call with a non-string key (JSON snapshots reject non-string keys upstream).
+    direct = deepcopy(sample)
+    direct["items"]["actuator_targets"] = {"FR_hip": 0.1, 123: 0.0}
+    results = {
+        r.id: r
+        for r in Go1HealthAdapter().evaluate(
+            HealthObservation(time_ns=direct["time_ns"], snapshot=direct)
+        )
+    }
+    assert results["joint_tracking"].status == "partial"
+    assert results["joint_tracking"].value["joints_missing"] == ["123"]
+
+
 def test_joint_tracking_with_no_matching_joints_is_unknown():
     sample = deepcopy(_sim(DATA / "mujoco-go1-sim.mcap")[0])
     sample["items"]["actuator_targets"] = {"unknown_actuator": 0.5}
@@ -285,6 +330,13 @@ def test_unreadable_sibling_recording_is_unknown_not_error(tmp_path):
     (tmp_path / "observations.mcap").write_bytes(b"not an mcap file")
     sample = _sim(DATA / "mujoco-go1-sim.mcap")[0]
     assert _evaluate(sample, observation_dir=tmp_path)["joint_tracking"]["status"] == "unknown"
+
+
+def test_mismatched_clock_skips_sibling_pairing(tmp_path):
+    directory = _pair_dir(tmp_path, "mujoco")
+    sample = _sim(directory / "sim-observations.mcap")[0]
+    tracking = _evaluate(sample, observation_dir=directory, clock="wall-clock")["joint_tracking"]
+    assert tracking["status"] == "unknown"
 
 
 # --- contacts ---------------------------------------------------------------------------
@@ -307,9 +359,16 @@ def test_missing_or_partial_contacts_are_not_nominal():
     sample = deepcopy(_sim(DATA / "mujoco-go1-sim.mcap")[0])
     sample["items"]["contacts"] = None
     assert _evaluate(sample)["contacts"]["status"] == "unknown"
+    missing_empty = deepcopy(_sim(DATA / "mujoco-go1-sim.mcap")[0])
+    missing_empty["items"]["contacts"] = []
+    missing_empty["availability"]["contacts"] = "missing"
+    assert _evaluate(missing_empty)["contacts"]["status"] == "unknown"
     partial = deepcopy(_sim(DATA / "mujoco-go1-sim.mcap")[0])
     partial["availability"]["contacts"] = "partial"
     assert _evaluate(partial)["contacts"]["status"] == "partial"
+    bad_entry = deepcopy(_sim(DATA / "mujoco-go1-sim.mcap")[0])
+    bad_entry["items"]["contacts"].append("not-a-mapping")
+    assert _evaluate(bad_entry)["contacts"]["status"] == "partial"
 
 
 # --- IMU freshness ----------------------------------------------------------------------
@@ -330,7 +389,7 @@ def test_imu_missing_unavailable_and_malformed_are_not_nominal():
     items = _evaluate(mutated)
     assert items["imu.local_linvel"]["status"] == "unknown"
     assert items["imu.gyro"]["status"] == "unknown"
-    assert items["imu.orientation"]["status"] == "partial"
+    assert items["imu.orientation"]["status"] == "unknown"
 
 
 # --- real-robot-only items --------------------------------------------------------------
@@ -351,6 +410,37 @@ def test_real_robot_only_items_report_valid_readings_and_reject_malformed():
     assert items["real.motor_current"]["status"] == "unknown"
     assert items["real.liveness"]["status"] == "nominal"
     assert items["real.liveness"]["value"] is True
+
+    # Explicit not-alive liveness is attention, never nominal; bool/str numeric values are rejected.
+    unwell = deepcopy(_sim(DATA / "mujoco-go1-sim.mcap")[0])
+    unwell["items"]["battery"] = True
+    unwell["items"]["motor_torques"] = {"FR_hip": True}
+    unwell["items"]["motor_currents"] = "bad"
+    unwell["items"]["liveness"] = False
+    unwell_items = _evaluate(unwell)
+    assert unwell_items["real.battery"]["status"] == "unknown"
+    assert unwell_items["real.motor_torque"]["status"] == "unknown"
+    assert unwell_items["real.motor_current"]["status"] == "unknown"
+    assert unwell_items["real.liveness"]["status"] == "attention"
+    assert unwell_items["real.liveness"]["value"] is False
+
+    # Direct adapter call with NaN readings (snapshot() rejects NaN upstream with allow_nan=False).
+    nan_sample = deepcopy(sample)
+    nan_sample["items"]["sensors"]["motor_temperatures"] = [float("nan")] * 12
+    nan_results = {
+        r.id: r
+        for r in Go1HealthAdapter().evaluate(
+            HealthObservation(time_ns=nan_sample["time_ns"], snapshot=nan_sample)
+        )
+    }
+    assert nan_results["real.motor_temperature"].status == "unknown"
+
+    # Mapping-valued liveness reports attention when any topic/node is False.
+    partial_live = deepcopy(_sim(DATA / "mujoco-go1-sim.mcap")[0])
+    partial_live["items"]["liveness"] = {"lowstate": True, "bms": False}
+    live_item = _evaluate(partial_live)["real.liveness"]
+    assert live_item["status"] == "attention"
+    assert "bms" in live_item["reason"]
 
 
 # --- advisory, parity, and staleness ----------------------------------------------------

@@ -37,7 +37,7 @@ from pathlib import Path
 
 from livingproof_health import HealthItem, HealthItemResult, Threshold
 
-from lpl_go1 import ROOT
+from lpl_go1 import BUNDLED_DATA, ROOT
 
 CONFIGURATIONS = ("playground",)
 DEFAULT_CONFIGURATION = "playground"
@@ -88,15 +88,24 @@ _ACTUATOR_TO_JOINT = {
     for leg in ("FR", "FL", "RR", "RL")
     for part in ("hip", "thigh", "calf")
 }
-_target_cache: dict[tuple[str, int, int], dict[int, tuple[dict, int]]] = {}
+_MCAP_CLOCK = "mcap-log-time"
+_target_cache: dict[tuple[str, int, int, str, str], dict[int, tuple[dict, int]]] = {}
 
 
 def _finite(value) -> bool:
-    return type(value) in (int, float) and math.isfinite(value)
+    try:
+        return type(value) in (int, float) and math.isfinite(value)
+    except OverflowError:
+        return False
+
+
+def _configuration_path(configuration: str) -> Path:
+    base = BUNDLED_DATA if BUNDLED_DATA.is_dir() else Path(ROOT)
+    return base / "configurations" / f"{configuration}.json"
 
 
 def _profile_heights(configuration: str) -> dict[str, dict]:
-    profile = json.loads((Path(ROOT) / "configurations" / f"{configuration}.json").read_text())
+    profile = json.loads(_configuration_path(configuration).read_text())
     locomotion = profile["locomotion"]
     return {key: locomotion[key] for key in ("nominal_base_height", "fall_base_height")}
 
@@ -126,8 +135,8 @@ def _snapshot_time(snapshot, fallback: int) -> int:
     return time_ns if type(time_ns) is int and time_ns >= 0 else fallback
 
 
-def _unknown(item_id, reason, status="unknown") -> HealthItemResult:
-    return HealthItemResult(item_id, status, None, None, reason)
+def _unknown(item_id: str, reason: str) -> HealthItemResult:
+    return HealthItemResult(item_id, "unknown", None, None, reason)
 
 
 def tilt_degrees(orientation: Mapping) -> float | None:
@@ -138,8 +147,11 @@ def tilt_degrees(orientation: Mapping) -> float | None:
         return None
     if not all(_finite(v) for v in (w, x, y, z)):
         return None
-    norm = math.sqrt(w * w + x * x + y * y + z * z)
-    if norm == 0:
+    try:
+        norm = math.hypot(w, x, y, z)
+    except OverflowError:
+        return None
+    if not math.isfinite(norm) or norm == 0:
         return None
     x, y = x / norm, y / norm
     cosine = max(-1.0, min(1.0, 1.0 - 2.0 * (x * x + y * y)))
@@ -312,14 +324,19 @@ class Go1HealthAdapter:
         targets = items.get("actuator_targets")
         joint_time = observed
         target_time = observed
-        note = None
+        notes = []
+        clock_ok = observation.clock in (None, _MCAP_CLOCK)
         if not isinstance(targets, Mapping) or not targets:
-            found = _paired(
-                observation.observation_dir,
-                "observations.mcap",
-                "/robot/observation",
-                "actuator_targets",
-                observed,
+            found = (
+                _paired(
+                    observation.observation_dir,
+                    "observations.mcap",
+                    "/robot/observation",
+                    "actuator_targets",
+                    observed,
+                )
+                if clock_ok
+                else None
             )
             if found is None:
                 return _unknown(
@@ -328,14 +345,18 @@ class Go1HealthAdapter:
                     "(observations.mcap)",
                 )
             targets, target_time = found
-            note = "actuator_targets from /robot/observation"
+            notes.append("actuator_targets from /robot/observation")
         if not isinstance(joints, Mapping) or not joints:
-            found = _paired(
-                observation.observation_dir,
-                "sim-observations.mcap",
-                "/sim/observation",
-                "joints",
-                observed,
+            found = (
+                _paired(
+                    observation.observation_dir,
+                    "sim-observations.mcap",
+                    "/sim/observation",
+                    "joints",
+                    observed,
+                )
+                if clock_ok
+                else None
             )
             if found is None:
                 return _unknown(
@@ -344,15 +365,24 @@ class Go1HealthAdapter:
                     "(sim-observations.mcap)",
                 )
             joints, joint_time = found
-            note = "joints from /sim/observation"
-        errors = {}
-        missing = []
+            notes.append("joints from /sim/observation")
+        errors: dict[str, float] = {}
+        missing: list[str] = []
+        duplicates: list[str] = []
         for name, target in targets.items():
-            joint_name = _resolve_joint_name(name, joints) if isinstance(name, str) else None
+            if not isinstance(name, str) or not name:
+                missing.append(str(name))
+                continue
+            joint_name = _resolve_joint_name(name, joints)
             joint = joints.get(joint_name) if joint_name is not None else None
             position = joint.get("position") if isinstance(joint, Mapping) else None
             if joint_name is not None and _finite(target) and _finite(position):
-                errors[joint_name] = abs(position - target)
+                error = abs(position - target)
+                if joint_name in errors:
+                    duplicates.append(joint_name)
+                    errors[joint_name] = max(errors[joint_name], error)
+                else:
+                    errors[joint_name] = error
             else:
                 missing.append(name)
         if not errors:
@@ -366,15 +396,22 @@ class Go1HealthAdapter:
             "joints_missing": sorted(missing),
         }
         at = min(joint_time, target_time)
+        partial_reasons = []
         if missing:
+            partial_reasons.append(f"{len(missing)} target entries missing or invalid")
+        if duplicates:
+            dup_names = ", ".join(sorted(set(duplicates)))
+            partial_reasons.append(f"duplicate target aliases for {dup_names}")
+        if (
+            _availability(snapshot, "actuator_targets") == "partial"
+            or _availability(snapshot, "joints") == "partial"
+        ):
+            partial_reasons.append("some recorded joint or target entries were malformed")
+        if partial_reasons:
             return HealthItemResult(
-                JOINT_TRACKING,
-                "partial",
-                value,
-                at,
-                f"{len(missing)} target joints lack a measured position",
+                JOINT_TRACKING, "partial", value, at, "; ".join(partial_reasons)
             )
-        return HealthItemResult(JOINT_TRACKING, "nominal", value, at, note)
+        return HealthItemResult(JOINT_TRACKING, "nominal", value, at, "; ".join(notes) or None)
 
     # --- contacts / falls --------------------------------------------------------------
 
@@ -383,9 +420,13 @@ class Go1HealthAdapter:
         state = _availability(snapshot, "contacts")
         if not isinstance(contacts, list):
             return _unknown(CONTACTS, "contacts not recorded in this observation")
+        if not contacts and state == "missing":
+            return _unknown(CONTACTS, "contacts marked missing in this observation")
         floor_bodies = set()
+        malformed = False
         for contact in contacts:
             if not isinstance(contact, Mapping):
+                malformed = True
                 continue
             a, b = contact.get("geom_a"), contact.get("geom_b")
             for body, other in ((a, b), (b, a)):
@@ -427,7 +468,7 @@ class Go1HealthAdapter:
                 observed,
                 "non-foot bodies touching the floor: " + ", ".join(non_foot),
             )
-        if state == "partial":
+        if state == "partial" or malformed:
             return HealthItemResult(
                 CONTACTS, "partial", value, observed, "some recorded contacts were malformed"
             )
@@ -454,7 +495,7 @@ class Go1HealthAdapter:
                 or len(reading) != size
                 or not all(_finite(v) for v in reading)
             ):
-                results.append(_unknown(item_id, f"{name} malformed or non-finite", "partial"))
+                results.append(_unknown(item_id, f"{name} malformed or non-finite"))
                 continue
             results.append(HealthItemResult(item_id, "nominal", list(reading), observed, None))
         return results
@@ -476,22 +517,43 @@ class Go1HealthAdapter:
                     break
             if value is None:
                 continue  # omitted by observation: framework reports unknown
-            if _valid_reading(value):
+            if item_id == "real.liveness":
+                results.append(_evaluate_liveness(item_id, value, observed))
+            elif _valid_numeric_reading(value):
                 results.append(HealthItemResult(item_id, "nominal", value, observed, None))
             else:
                 results.append(_unknown(item_id, "recorded real-robot reading malformed"))
         return results
 
 
-def _valid_reading(value) -> bool:
-    if _finite(value) or type(value) is bool:
+def _evaluate_liveness(item_id: str, value, observed: int) -> HealthItemResult:
+    if type(value) is bool:
+        if value:
+            return HealthItemResult(item_id, "nominal", True, observed, None)
+        return HealthItemResult(
+            item_id, "attention", False, observed, "Unitree Go1 node or topic reported not alive"
+        )
+    if isinstance(value, Mapping) and value and all(type(v) is bool for v in value.values()):
+        down = sorted(str(k) for k, v in value.items() if v is False)
+        if down:
+            return HealthItemResult(
+                item_id,
+                "attention",
+                dict(value),
+                observed,
+                "Unitree Go1 nodes or topics not alive: " + ", ".join(down),
+            )
+        return HealthItemResult(item_id, "nominal", dict(value), observed, None)
+    return _unknown(item_id, "recorded liveness reading malformed")
+
+
+def _valid_numeric_reading(value) -> bool:
+    if _finite(value):
         return True
     if isinstance(value, list):
         return bool(value) and all(_finite(v) for v in value)
     if isinstance(value, Mapping):
-        return bool(value) and all(_valid_reading(v) for v in value.values())
-    if isinstance(value, str):
-        return bool(value)
+        return bool(value) and all(_valid_numeric_reading(v) for v in value.values())
     return False
 
 
@@ -504,7 +566,7 @@ def _robot_targets(directory: Path, filename: str, topic: str, key: str):
     else:
         return None
     stat = path.stat()
-    cache_key = (str(path.resolve()), stat.st_mtime_ns, stat.st_size)
+    cache_key = (str(path.resolve()), stat.st_mtime_ns, stat.st_size, topic, key)
     if cache_key in _target_cache:
         return _target_cache[cache_key]
     from livingproof_health.recording import read_mcap
@@ -514,10 +576,12 @@ def _robot_targets(directory: Path, filename: str, topic: str, key: str):
         for sample in read_mcap(path, topic=topic):
             signal = _items(sample).get(key)
             time_ns = sample.get("time_ns")
-            if isinstance(signal, Mapping) and signal and type(time_ns) is int:
+            if isinstance(signal, Mapping) and signal and type(time_ns) is int and time_ns >= 0:
                 table[time_ns] = (dict(signal), time_ns)
     except Exception:  # unreadable evidence is missing data, not health
-        table = {}
+        return None
+    if not table:
+        return None
     if len(_target_cache) > 8:
         _target_cache.clear()
     _target_cache[cache_key] = table
