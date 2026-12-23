@@ -1,0 +1,13 @@
+{
+  "description": "Unitree Go1 observation recordings for the Go1 health adapter tests (#259), copied unchanged.",
+  "livingproof_health_fixtures": {
+    "source": "Living-Proof-Labs/livingproof-health tests/fixtures/observations (v1.8.0, commit f9a9652dfd678abd4266111bc1addcbd2a4e7af1)",
+    "files": {
+      "mujoco-go1-sim.mcap": "sha256:8525eccac748bd351f9d2e68e09546b53b2343560917577a393b6f198ec6a2a1",
+      "mujoco-go1-robot.mcap": "sha256:67cea0c6814d9095a58781c1adac8d5dfb1802dab72fd6c9d814c14e5b36650d",
+      "gazebo-go1-sim.mcap": "sha256:13a82d399aec51697859342b84c2818ed10b549f05da8b6402811a3c4374ee72",
+      "gazebo-go1-robot.mcap": "sha256:dae4d6ce772bb6e1e35268f237fe7bae08e4b9b167093c0f56136ca62fa9d6f7"
+    }
+  },
+  "limits": "These fixtures contain three samples each from real Go1 MuJoCo and Gazebo runs (no full-trial PASS/FAIL MCAP archives are vendored here). Fallen, on-side, non-foot contact, stale, malformed, and real-robot-only test cases are synthetic modifications of those recorded samples and are labelled synthetic in tests/test_health_adapter.py."
+}
