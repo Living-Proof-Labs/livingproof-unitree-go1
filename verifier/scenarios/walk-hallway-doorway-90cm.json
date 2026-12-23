@@ -6,6 +6,13 @@
     "world": {
       "id": "hallway-open",
       "version": "0.6.0"
+    },
+    "command": {
+      "velocity_command": [
+        0.5,
+        0,
+        0
+      ]
     }
   }
 }
