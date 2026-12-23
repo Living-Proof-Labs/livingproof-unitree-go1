@@ -29,9 +29,22 @@ def test_manifest_declares_walk_hallway_and_walk_corner():
         text = path.read_text()
         manifest = json.loads(text)
         scenarios = manifest.get("scenarios")
-        if scenarios != ["walk-hallway", "walk-corner", "walk-corner-left", "walk-corner-right"]:
+        expected_scenarios = [
+            "walk-hallway",
+            "walk-corner",
+            "walk-corner-left",
+            "walk-corner-right",
+            "walk-hallway-coaming-step-over",
+            "walk-hallway-threshold-5cm",
+            "walk-hallway-threshold-15cm",
+            "walk-hallway-doorway-90cm",
+            "walk-hallway-doorway-80cm",
+            "walk-hallway-watertight-doorway",
+        ]
+        if scenarios != expected_scenarios:
             problems.append(
-                f"scenarios is {scenarios!r}, expected historical plus left/right declarations"
+                f"scenarios is {scenarios!r}, expected historical plus left/right and Phase A "
+                "declarations"
             )
     spec = json.loads((ROOT / "pins.json").read_text())["groups"]["specs"]
     if spec.get("tag") != "v2.3.0" or spec.get("commit") != SPEC_COMMIT:

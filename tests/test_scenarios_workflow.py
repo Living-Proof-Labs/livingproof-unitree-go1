@@ -74,6 +74,37 @@ EXPECTED_SCENARIOS = {
         "world": {"id": "hallway-corner", "version": "0.3.0"},
         "duration_s": 54,
     },
+    # Phase A doorway and threshold scenarios (#261), shaped like the G1 reference configs.
+    "walk-hallway-coaming-step-over": {
+        "configuration": "playground",
+        "scenario": "walk-hallway-coaming-step-over@0.1.0",
+        "world": {"id": "hallway-open", "version": "0.3.0"},
+    },
+    "walk-hallway-threshold-5cm": {
+        "configuration": "playground",
+        "scenario": "walk-hallway-threshold-5cm@0.1.0",
+        "world": {"id": "hallway-open", "version": "0.4.0"},
+    },
+    "walk-hallway-threshold-15cm": {
+        "configuration": "playground",
+        "scenario": "walk-hallway-threshold-15cm@0.1.0",
+        "world": {"id": "hallway-open", "version": "0.5.0"},
+    },
+    "walk-hallway-doorway-90cm": {
+        "configuration": "playground",
+        "scenario": "walk-hallway-doorway-90cm@0.1.0",
+        "world": {"id": "hallway-open", "version": "0.6.0"},
+    },
+    "walk-hallway-doorway-80cm": {
+        "configuration": "playground",
+        "scenario": "walk-hallway-doorway-80cm@0.1.0",
+        "world": {"id": "hallway-open", "version": "0.7.0"},
+    },
+    "walk-hallway-watertight-doorway": {
+        "configuration": "playground",
+        "scenario": "walk-hallway-watertight-doorway@0.1.0",
+        "world": {"id": "hallway-open", "version": "0.8.0"},
+    },
 }
 
 
@@ -676,3 +707,67 @@ def test_default_branch_report_links_and_cli(tmp_path: Path, monkeypatch: pytest
         assert proc.returncode == 0, proc.stderr
         recorded = json.loads(args_file.read_text(encoding="utf-8"))
         assert ("--is-default-branch" in recorded) is expected_flag
+
+
+# Phase A doorway and threshold scenarios (#261). These specs omit ``command``, so the
+# verifier records UNSUPPORTED (precondition scenario_supported) unless the robot manifest
+# names the scenario id.
+PHASE_A_SCENARIOS = (
+    "walk-hallway-coaming-step-over",
+    "walk-hallway-threshold-5cm",
+    "walk-hallway-threshold-15cm",
+    "walk-hallway-doorway-90cm",
+    "walk-hallway-doorway-80cm",
+    "walk-hallway-watertight-doorway",
+)
+
+
+@pytest.mark.parametrize("scenario_id", PHASE_A_SCENARIOS)
+def test_phase_a_scenario_is_packaged_and_declared_supported(scenario_id: str):
+    """Each Phase A config ships through the robot_scenarios entry point and can run.
+
+    Dropping the config, or dropping its id from manifest.json ``scenarios``, fails here,
+    as the verifier would otherwise refuse the scenario before any trial.
+    """
+    configs = scenario_preview.load_packaged_configs("go1")
+    config = livingproof_robot.load_scenario_config("go1", scenario_id)
+    assert livingproof_robot.validate_scenario_config(scenario_id, config) == config
+    assert config["format"] == "livingproof-verifier-config/2.0.0"
+    trial = config["trial"]
+    assert trial["configuration"] == "playground"
+    assert trial["scenario"].split("@")[0] == scenario_id
+    assert trial["world"]["id"] == "hallway-open"
+    assert not {"robot", "sim", "name", "duration_s", "command"} & set(trial)
+    assert "evaluators" not in config
+
+    manifest = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
+    assert scenario_id in manifest["scenarios"]
+    assert scenario_id in scenario_preview.select_scenarios(configs, "")
+
+
+def test_phase_a_configs_pin_the_released_scenario_revision_and_world():
+    """Each packaged Phase A config names the scenario revision and world it was released for.
+
+    Reads the installed scenario catalog (livingproof-scenario-parameters) so a config that
+    points at another revision, or at a world version the scenario is not defined on, fails.
+    """
+    parameters = pytest.importorskip("livingproof_scenario_parameters")
+    catalog = Path(parameters.__file__).resolve().parent / "scenarios"
+    configs = livingproof_robot.load_scenario_configs("go1")
+    checked = 0
+    for scenario_id in PHASE_A_SCENARIOS:
+        spec_path = catalog / scenario_id / "parameters.json"
+        if not spec_path.is_file():
+            continue
+        spec = json.loads(spec_path.read_text(encoding="utf-8"))
+        trial = configs[scenario_id]["trial"]
+        assert trial["scenario"] == f"{spec['scenario']['id']}@{spec['scenario']['revision']}"
+        assert trial["world"] == {
+            "id": spec["world"]["id"],
+            "version": spec["world"]["content_version"],
+        }
+        checked += 1
+    assert checked == len(PHASE_A_SCENARIOS), (
+        f"expected all {len(PHASE_A_SCENARIOS)} Phase A specs in installed "
+        f"livingproof-scenario-parameters, found {checked}"
+    )
