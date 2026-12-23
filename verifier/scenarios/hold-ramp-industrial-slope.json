@@ -1,0 +1,11 @@
+{
+  "format": "livingproof-verifier-config/2.0.0",
+  "trial": {
+    "configuration": "playground",
+    "scenario": "hold-ramp-industrial-slope@0.1.0",
+    "world": {
+      "id": "ramp-industrial",
+      "version": "0.1.0"
+    }
+  }
+}
