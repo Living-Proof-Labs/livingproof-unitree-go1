@@ -40,11 +40,18 @@ def test_manifest_declares_walk_hallway_and_walk_corner():
             "walk-hallway-doorway-90cm",
             "walk-hallway-doorway-80cm",
             "walk-hallway-watertight-doorway",
+            "climb-stairs-straight",
+            "descend-stairs-straight",
+            "walk-ramp-ada-incline",
+            "walk-ramp-ada-decline",
+            "walk-ramp-industrial-incline",
+            "hold-ramp-industrial-slope",
+            "walk-floor-uneven",
         ]
         if scenarios != expected_scenarios:
             problems.append(
-                f"scenarios is {scenarios!r}, expected historical plus left/right and Phase A "
-                "declarations"
+                f"scenarios is {scenarios!r}, expected historical plus left/right, Phase A, "
+                "and Phase B declarations"
             )
     spec = json.loads((ROOT / "pins.json").read_text())["groups"]["specs"]
     if spec.get("tag") != "v2.3.0" or spec.get("commit") != SPEC_COMMIT:

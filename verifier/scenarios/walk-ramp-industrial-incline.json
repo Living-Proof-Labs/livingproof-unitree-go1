@@ -1,0 +1,18 @@
+{
+  "format": "livingproof-verifier-config/2.0.0",
+  "trial": {
+    "configuration": "playground",
+    "scenario": "walk-ramp-industrial-incline@0.1.0",
+    "world": {
+      "id": "ramp-industrial",
+      "version": "0.1.0"
+    },
+    "command": {
+      "velocity_command": [
+        0.5,
+        0,
+        0
+      ]
+    }
+  }
+}
