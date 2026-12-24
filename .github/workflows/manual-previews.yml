@@ -37,7 +37,7 @@ jobs:
     steps:
       - name: Resolve latest released manual
         id: release
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/resolve-latest-release@d2f3e6b049be39ad72f373f4e5f4d05bea2d346d # v2.9.0
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/resolve-latest-release@4c5279cd00bd7f953b853715c785e4b9fa5ba313 # v2.9.2
 
       - name: Check out latest release tag
         if: steps.release.outputs.has-release == 'true'
@@ -75,7 +75,7 @@ jobs:
 
       - name: Stage shared docs theme
         if: steps.release.outputs.has-release == 'true'
-        uses: Living-Proof-Labs/living-proof-labs.github.io@d2f3e6b049be39ad72f373f4e5f4d05bea2d346d # v2.9.0
+        uses: Living-Proof-Labs/living-proof-labs.github.io@4c5279cd00bd7f953b853715c785e4b9fa5ba313 # v2.9.2
         with:
           destination: ${{ runner.temp }}/brand.css
 
@@ -94,7 +94,7 @@ jobs:
       - name: Assemble open PR previews over latest release
         id: assemble
         if: steps.release.outputs.has-release == 'true'
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@d2f3e6b049be39ad72f373f4e5f4d05bea2d346d # v2.9.0
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@4c5279cd00bd7f953b853715c785e4b9fa5ba313 # v2.9.2
         with:
           main-dir: artifacts/docs/html
           preview-workflow: docs.yml
@@ -108,6 +108,6 @@ jobs:
       - name: Deploy Pages
         id: deployment
         if: steps.assemble.outputs.published == 'true'
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@d2f3e6b049be39ad72f373f4e5f4d05bea2d346d # v2.9.0
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@4c5279cd00bd7f953b853715c785e4b9fa5ba313 # v2.9.2
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
