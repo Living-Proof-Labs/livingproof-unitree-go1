@@ -84,17 +84,17 @@ jobs:
       # packages stay at the versions already in the image.
       - name: Add the Go1 robot to the pinned Living Proof image
         id: image
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@d237ba74276ca8d84bc1f83c753e2486e8069ee5 # v17.9.19
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@e088063662b9671f3f6169ef6e95e138c0c8c168 # v17.9.20
         with:
           step: prepare-image
-          base-image: ghcr.io/living-proof-labs/livingproof:17.9.19@sha256:e196bc611cc9131d9bdac74659d6817e8df04f256c99e7d1d472d8aad0f8c3cc
+          base-image: ghcr.io/living-proof-labs/livingproof:17.9.20@sha256:1588887cacf156d7795a66b61cab0130e455248344e5b0d8a6159bcf5efebd6a
           wheel-dir: ${{ runner.temp }}/go1-wheel
           env: |
             LIVINGPROOF_GO1_DATA_ROOT=/opt/livingproof-go1
           post-install: python -m lpl_go1.prepare
           writable-dirs: /opt/livingproof-go1/.cache/go1-model
       - name: Put the image command first on PATH
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@d237ba74276ca8d84bc1f83c753e2486e8069ee5 # v17.9.19
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@e088063662b9671f3f6169ef6e95e138c0c8c168 # v17.9.20
         with:
           step: setup-shim
           image: ${{ steps.image.outputs.image }}
