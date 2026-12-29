@@ -36,7 +36,7 @@ jobs:
           fetch-depth: 0
       - name: Authenticate the original Test and Release attempts
         id: proof
-        uses: Living-Proof-Labs/pypi-action/.github/actions/split-pypi-proof@c0d8f83c278190e1125aefe8b37a0a180e04b075 # v1.4.8
+        uses: Living-Proof-Labs/pypi-action/.github/actions/split-pypi-proof@d0f2a834962993839b2cff65cc6f949c0137bb72 # v1.4.9
         with:
           mode: discover
           distribution: livingproof-unitree-go1
@@ -52,7 +52,7 @@ jobs:
       group: go1-queue-pypi-${{ needs.identify.outputs.tag }}
       cancel-in-progress: false
     steps:
-      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@c0d8f83c278190e1125aefe8b37a0a180e04b075 # v1.4.8
+      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@d0f2a834962993839b2cff65cc6f949c0137bb72 # v1.4.9
         with:
           source-event: split-release
           source-sha: ${{ needs.identify.outputs.source-sha }}
