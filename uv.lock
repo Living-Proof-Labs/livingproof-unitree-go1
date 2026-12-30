@@ -135,7 +135,7 @@ wheels = [
 
 [[package]]
 name = "livingproof-health"
-version = "1.8.7"
+version = "1.8.8"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
@@ -144,23 +144,23 @@ dependencies = [
     { name = "mcap" },
     { name = "zstandard" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/96/2f/48f4b4dacc8a3f741d019903ee81eece1d1c87daa804a0bcbf388eba1d1e/livingproof_health-1.8.7.tar.gz", hash = "sha256:5e69b8fedbfed7dfb47089605e585b9dd2ce73782fbf6761d89aad818b516f55", size = 620118, upload-time = "2026-12-30T04:43:42.288Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6e/59/45160328458066b69822d5d143820aaad53fd7064707b8060d1089862416/livingproof_health-1.8.8.tar.gz", hash = "sha256:3ac56c8b2d98638e5e844d41dd79af369e347573d2b23eb8dacfb5da9f6ee145", size = 620884, upload-time = "2026-12-30T14:19:39.765Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/74/94/d3606a7f07a18200d15e84b119eb012bad5a4f35f01484a17a32e156a0b3/livingproof_health-1.8.7-py3-none-any.whl", hash = "sha256:368d0385fc461baa9336118db8c802580403ce9a3b3e2b0a8d65bef3c8924715", size = 34047, upload-time = "2026-12-30T04:43:41.024Z" },
+    { url = "https://files.pythonhosted.org/packages/2d/25/0a6e0dfb018544a184ccef00fcc45c44176d39c402ca90528fa312b98aa8/livingproof_health-1.8.8-py3-none-any.whl", hash = "sha256:119080af7c8248c3af403c0a888716599eac16621e905e3ffd08790df81a7f6e", size = 34045, upload-time = "2026-12-30T14:19:38.451Z" },
 ]
 
 [[package]]
 name = "livingproof-robot"
-version = "4.1.12"
+version = "4.1.13"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
     { name = "jsonschema" },
     { name = "referencing" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d6/1c/dd3a5db3617ead10adbdfeadfc35e81a9bfca3167152da8145c9b8392d6c/livingproof_robot-4.1.12.tar.gz", hash = "sha256:755d555821dcd72738c9a5ab6bf9d19708194990e5b5f2b4274b7e9ef8815f93", size = 91945, upload-time = "2026-12-30T03:33:21.27Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/af/91/8c0131526d5213b17b1284522b8fc91ac3d4e5efce11458b1f84eebaefba/livingproof_robot-4.1.13.tar.gz", hash = "sha256:2483da56f6db5d602f45e5f9ee8521821a9516652359c653759934715456fb16", size = 91945, upload-time = "2026-12-30T13:49:29.356Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a9/e7/5df300e02efafae3f19bf405f492f368f8440c0391dcd32549c899372256/livingproof_robot-4.1.12-py3-none-any.whl", hash = "sha256:5cd0a4c9c712f50f47ebae20e26bbe7ecac296697f7e3d9e576e92c428db4d09", size = 24204, upload-time = "2026-12-30T03:33:20.355Z" },
+    { url = "https://files.pythonhosted.org/packages/8a/9b/7ef440494f8852bd686e984faf60bded6a73a80a61f7b638aa127d4cafcd/livingproof_robot-4.1.13-py3-none-any.whl", hash = "sha256:361dd9ca10cc8bb1f86e9c4271c427acd3e5d7d655dbf9f0dc816faf25342685", size = 24207, upload-time = "2026-12-30T13:49:28.236Z" },
 ]
 
 [[package]]
