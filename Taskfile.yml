@@ -5,6 +5,6 @@ env:
   PYOPENGL_PLATFORM: osmesa
 tasks:
   prepare:
-    desc: Prepare the writable Go1 runtime and fetch the pinned assets
+    desc: Prepare the writable Go1 runtime offline from bundled or staged assets
     cmds:
       - uv run python -m lpl_go1.prepare

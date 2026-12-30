@@ -34,6 +34,8 @@ jobs:
       - run: uv sync --locked
       - run: uv run --no-sync ruff check .
       - run: uv run --no-sync ruff format --check .
+      - name: Fetch and verify pinned upstream assets for tests
+        run: uv run --no-sync python tools/fetch_assets.py
       - run: uv run --no-sync pytest tests
       # The same build and archive checks the release and the PyPI receiver run, in the released
       # shared Living Proof image, so a pull request proves that path on both architectures.
@@ -62,8 +64,8 @@ jobs:
     # The job passes when a run is recorded, whatever its verdict.
     # The host runs the actions and the image runs the livingproof command: a container job leaves
     # github.action_path on the host, so verify-action cannot start in one.
-    # The image has the G1 runtime prepared and not the Go1 runtime. This step fetches the pinned
-    # Go1 files into /opt/livingproof-go1 and creates .cache/go1-model there.
+    # The image has the G1 runtime prepared and not the Go1 runtime. This step materializes the
+    # bundled Go1 assets offline into /opt/livingproof-go1 and creates .cache/go1-model there.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

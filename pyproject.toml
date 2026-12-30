@@ -57,6 +57,8 @@ packages = ["src/lpl_go1"]
 "runner.json" = "lpl_go1/_data/runner.json"
 "verifier/scenarios" = "lpl_go1/_scenarios"
 
+[tool.hatch.build.hooks.custom]
+
 [tool.uv]
 # Rebuild the editable install's metadata when the commit or the tags change.
 cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true } }]

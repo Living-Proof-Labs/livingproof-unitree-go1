@@ -41,9 +41,6 @@ def test_clean_wheel_install_resolves_go1_without_the_simulator(tmp_path: Path):
         ]
     )
     runtime = tmp_path / "runtime"
-    cache = ROOT / ".cache"
-    assert cache.is_dir(), "the session fixture must have fetched the pins"
-    shutil.copytree(cache, runtime / ".cache")
     expected_scenarios = {
         path.stem: json.loads(path.read_text(encoding="utf-8"))
         for path in sorted((ROOT / "verifier" / "scenarios").glob("*.json"))
@@ -51,7 +48,18 @@ def test_clean_wheel_install_resolves_go1_without_the_simulator(tmp_path: Path):
     prepare_env = os.environ.copy()
     prepare_env["LIVINGPROOF_GO1_DATA_ROOT"] = str(runtime)
     prepared = subprocess.run(
-        [str(python), "-I", "-m", "lpl_go1.prepare"],
+        [
+            str(python),
+            "-I",
+            "-c",
+            "import socket\n"
+            "def _no_net(*a, **k): raise RuntimeError(f'unexpected network call: {a!r}')\n"
+            "socket.create_connection = _no_net\n"
+            "socket.getaddrinfo = _no_net\n"
+            "socket.socket.connect = _no_net\n"
+            "socket.socket.connect_ex = _no_net\n"
+            "from lpl_go1.prepare import main; raise SystemExit(main())",
+        ],
         capture_output=True,
         text=True,
         env=prepare_env,

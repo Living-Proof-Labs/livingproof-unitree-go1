@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 
 BUNDLED_DATA = Path(__file__).resolve().parent / "_data"
+BUNDLED_ASSETS = Path(__file__).resolve().parent / "_assets"
 
 
 def _runtime_root() -> Path:
