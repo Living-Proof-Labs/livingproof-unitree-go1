@@ -41,6 +41,8 @@ def tagged(tmp_path):
         pytest.skip("needs uv and a git checkout")
     clone = tmp_path / "clone"
     subprocess.run(["git", "clone", "-q", "--no-local", str(ROOT), str(clone)], check=True)
+    if (ROOT / ".cache").is_dir():
+        shutil.copytree(ROOT / ".cache", clone / ".cache", dirs_exist_ok=True)
     tags = [
         t
         for t in _git(ROOT, "tag", "--list", "v[0-9]*").split()
@@ -75,5 +77,7 @@ def test_the_release_source_archive_builds_the_release_version(tagged, tmp_path)
         ["git", "archive", f"v{release}"], cwd=clone, check=True, capture_output=True
     ).stdout
     subprocess.run(["tar", "-x", "-C", str(archive)], input=tar, check=True)
+    if (ROOT / ".cache").is_dir():
+        shutil.copytree(ROOT / ".cache", archive / ".cache", dirs_exist_ok=True)
     built = _wheel_version(archive, tmp_path / "archive-wheel")
     assert built == release, f"GitHub's source tarball for v{release} would install as {built}"

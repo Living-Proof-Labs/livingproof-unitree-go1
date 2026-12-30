@@ -1,5 +1,5 @@
 {
-  "$comment": "Every upstream file by repository, commit and sha256. task fetch downloads them into .cache/ and verifies each one; nothing is vendored.",
+  "$comment": "Every upstream file by repository, commit and sha256. tools/fetch_assets.py downloads and verifies them at build/test time into .cache/; hatch_build.py bundles them into the sdist and wheel so lpl_go1.prepare works offline. Nothing is vendored in Git.",
   "groups": {
     "playground": {
       "repository": "google-deepmind/mujoco_playground",

@@ -81,6 +81,9 @@ def test_release_source_archive_builds_the_tag_version(tmp_path):
         tar.extractall(tmp_path / "archive", filter="data")
     source = tmp_path / "archive" / f"src-{release}"
     assert not (source / ".git").exists()
+    if (ROOT / ".cache").is_dir():
+        shutil.copytree(ROOT / ".cache", source / ".cache", dirs_exist_ok=True)
+        shutil.copytree(ROOT / ".cache", clone / ".cache", dirs_exist_ok=True)
     assert _wheel_version(source, tmp_path / "from-archive") == release
     archival = (source / ".git_archival.txt").read_text()
     assert f"describe-name: v{release}" in archival, archival

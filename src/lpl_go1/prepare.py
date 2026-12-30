@@ -1,21 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Prepare a writable Go1 data directory and fetch the checksum-pinned assets.
+"""Prepare a writable Go1 data directory offline from bundled checksum-pinned assets.
 
-Downloads are created with ``tempfile.mkstemp``, which is mode 0600, and replacing
-the destination keeps that mode. The job image runs prepare as root and the verifier
+Files copied through ``tempfile.mkstemp`` start as mode 0600, and replacing the
+destination keeps that mode. The job image runs prepare as root and the verifier
 as the host user, so the prepared tree is then made readable and traversable by
-other users.
+other users. No network calls are made.
 """
 
 import argparse
 import json
 import os
-from pathlib import Path
 import site
 import stat
 import sysconfig
+from pathlib import Path
 
-from lpl_go1 import BUNDLED_DATA, ROOT, pins
+from lpl_go1 import BUNDLED_ASSETS, BUNDLED_DATA, ROOT, pins
 
 
 def _check_path(path: Path, *, directory: bool) -> bool:
@@ -69,14 +69,16 @@ def _preflight(root: Path) -> list[tuple[Path, bytes]]:
                 "Choose a clean LIVINGPROOF_GO1_DATA_ROOT; no profile was overwritten."
             )
 
-    # Validate all paths the pinned downloader can touch before writing profiles or
-    # making any requests. Read only the bundled manifest, never a caller-edited copy.
-    manifest = json.loads((BUNDLED_DATA / "pins.json").read_bytes())
+    # Validate all destination paths and bundled asset sources before writing any profiles.
+    # Read only the bundled manifest, never a caller-edited copy.
+    manifest_path = BUNDLED_DATA / "pins.json"
+    manifest = json.loads(manifest_path.read_bytes())
     for group in manifest["groups"].values():
         destination = root / _relative(group["dest"])
         _check_path(destination, directory=True)
         for filename in group["files"]:
             _check_path(destination / _relative(filename), directory=False)
+    pins.validate_bundled_assets(BUNDLED_ASSETS, manifest_path)
     return pending
 
 
@@ -92,26 +94,29 @@ def _share_runtime(root: Path) -> None:
         return
     for directory, _dirnames, filenames in os.walk(root, followlinks=False):
         current = Path(directory)
-        if current.is_symlink():
+        mode = current.lstat().st_mode
+        if stat.S_ISLNK(mode):
             continue
-        current.chmod(current.stat().st_mode | 0o755)
+        current.chmod(mode | 0o755)
         for name in filenames:
             path = current / name
-            if path.is_symlink():
-                continue
-            mode = path.lstat().st_mode
-            if stat.S_ISREG(mode):
-                path.chmod(mode | 0o644)
+            file_mode = path.lstat().st_mode
+            if stat.S_ISREG(file_mode):
+                path.chmod(file_mode | 0o644)
 
 
 def prepare(root: Path = ROOT) -> None:
     if BUNDLED_DATA.is_dir():
         root = root.expanduser().absolute()
-        for destination, payload in _preflight(root):
+        pending = _preflight(root)
+        for destination, payload in pending:
             destination.parent.mkdir(parents=True, exist_ok=True)
             with destination.open("xb") as output:
                 output.write(payload)
-    pins.fetch(root)
+        pins.materialize(root, BUNDLED_ASSETS, manifest_path=BUNDLED_DATA / "pins.json")
+    else:
+        _check_path(Path(root), directory=True)
+        pins.verify(root)
     _share_runtime(root)
 
 
@@ -120,7 +125,7 @@ def main() -> int:
     parser.parse_args()
     try:
         prepare()
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, KeyError, pins.ChecksumError) as error:
         parser.error(str(error))
     print(f"Go1 assets ready at {ROOT}")
     return 0

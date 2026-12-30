@@ -127,10 +127,13 @@ def test_make_robot_takes_no_arguments_and_returns_a_fresh_robot():
         make_robot("go1")
 
 
-def test_prepare_fetches_through_the_local_pins():
+def test_prepare_uses_offline_bundled_assets():
     source = (ROOT / "src/lpl_go1/prepare.py").read_text()
     assert "livingproof_sim_mujoco" not in source
-    assert "pins.fetch" in source
+    assert "pins.fetch" not in source
+    assert "urllib" not in source
+    assert "pins.materialize" in source
+    assert "pins.verify" in source
 
 
 # --- the model description matches the pinned files ---------------------------------------

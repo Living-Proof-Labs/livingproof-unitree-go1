@@ -34,7 +34,8 @@ identity is inferred from documentation CI.
 This first documentation baseline preserves the package guide and its anchors.
 Task reference is generated. Generated CLI/API references and embedded coverage
 reports are deferred explicitly: importing the runtime would require simulation
-dependencies and downloaded assets. Use the existing package guide and the
+dependencies and, from a source checkout, staged assets from `tools/fetch_assets.py`
+(built wheels bundle those assets offline). Use the existing package guide and the
 exact source for now. Full recipe adoption is not claimed. No historical
 rendered manuals are maintained; use source tags.
 

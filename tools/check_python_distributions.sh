@@ -18,12 +18,8 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 export MUJOCO_GL=osmesa PYOPENGL_PLATFORM=osmesa
 unset PYTHONPATH
-# Release and receiver jobs normally fetch in a fresh root; a prepared checkout
-# can seed the same cache locally. The installed command re-verifies every pin.
-if [[ -d "$source/.cache" ]]; then
-  mkdir "$work/data"
-  cp -a "$source/.cache" "$work/data/"
-fi
+# Start from an empty data root so every installed archive proves it carries and
+# materializes its pinned assets offline with no network access.
 python - "$source/uv.lock" <<'PY'
 from pathlib import Path
 import sys
@@ -42,6 +38,8 @@ for filename in "livingproof_unitree_go1-$version-py3-none-any.whl" "livingproof
     --locked --no-dev --no-install-project --default-index https://pypi.org/simple
   uv --no-config pip install --no-deps --python "$environment/bin/python" "$dist/$filename"
   uv --no-config pip check --python "$environment/bin/python"
+  rm -rf "$work/data"
+  mkdir "$work/data"
   (
     cd "$work"
     export LIVINGPROOF_GO1_DATA_ROOT="$work/data"
@@ -52,7 +50,7 @@ from pathlib import Path
 import sys
 
 import lpl_go1
-from lpl_go1 import BUNDLED_DATA
+from lpl_go1 import BUNDLED_ASSETS, BUNDLED_DATA
 
 source, expected = Path(sys.argv[1]), sys.argv[2]
 dist = distribution("livingproof-unitree-go1")
@@ -60,6 +58,7 @@ assert dist.version == expected, dist.version
 assert not any("@" in requirement.partition(";")[0] for requirement in dist.requires or ())
 assert Path(lpl_go1.__file__).resolve().is_relative_to(sys.prefix)
 assert lpl_go1.ROOT != source
+assert BUNDLED_ASSETS.is_dir(), BUNDLED_ASSETS
 # The clean install has no simulator. mujoco may remain a dev test tool.
 for name in ("mujoco", "livingproof-sim", "livingproof-sim-mujoco"):
     try:
@@ -87,9 +86,23 @@ if hasattr(livingproof_robot, "validate_scenario_configs"):
     assert livingproof_robot.validate_scenario_configs("go1") == expected_scenarios
 print(f"Validated {len(scenario_configs)} packaged Go1 scenario configs.")
 PY
-    "$environment/bin/python" -m lpl_go1.prepare
     "$environment/bin/python" - <<'PY'
 import math
+import socket
+
+
+def _block_network(*args, **kwargs):
+    raise RuntimeError(f"Unexpected network call attempted: {args!r}")
+
+
+socket.create_connection = _block_network
+socket.getaddrinfo = _block_network
+socket.socket.connect = _block_network
+socket.socket.connect_ex = _block_network
+
+from lpl_go1.prepare import main as prepare_main
+
+assert prepare_main() == 0
 
 from lpl_go1.controller import joints
 from lpl_go1.robot import make_robot

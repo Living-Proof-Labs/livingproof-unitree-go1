@@ -15,7 +15,9 @@ cross-repository version pinning; executable dependencies and guidance remain pi
 
 The repository's [Apache-2.0 license](../LICENSE) applies to its own work.
 Playground MJCF and policy are Apache-2.0; Menagerie Go1 meshes are BSD-3-Clause
-(Unitree Robotics). Preserve upstream attribution; the build downloads no robot assets.
+(Unitree Robotics); the `robot-capability-specs` v2.3.0 schema bundle is CC-BY-4.0.
+Preserve upstream attribution. Package builds fetch and verify pinned upstream
+assets into the sdist and wheel; `lpl_go1.prepare` and runtime execution work offline.
 The shared brand retains its upstream license notice.
 No dedicated private security-reporting route is established by this change.
 Do not place sensitive reports in public issues.
