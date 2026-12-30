@@ -118,6 +118,80 @@ jobs:
         with:
           step: setup-shim
           image: ${{ steps.image.outputs.image }}
+      # Prove offline runtime execution inside verify-action (#283).
+      - name: Disable network in the overlaid image command shim
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import re
+          import stat
+          import tempfile
+          from pathlib import Path
+
+          shim = Path(os.environ["RUNNER_TEMP"]) / "image-bin" / "livingproof"
+          if shim.parent.is_symlink() or not shim.parent.is_dir():
+              raise SystemExit(
+                  f"Expected regular non-symlink directory at {shim.parent}; "
+                  "refusing to run scenarios.yml without --network none."
+              )
+          if shim.is_symlink() or not shim.is_file():
+              raise SystemExit(
+                  f"Expected regular non-symlink file at {shim}; "
+                  "refusing to run scenarios.yml without --network none."
+              )
+          text = shim.read_bytes().decode("utf-8")
+          if "\r" in text:
+              raise SystemExit(
+                  f"Unexpected CR line ending in {shim}; "
+                  "refusing to run scenarios.yml without --network none."
+              )
+          code_lines = [line for line in text.splitlines() if not line.lstrip().startswith("#")]
+          docker_runs = [line for line in code_lines if re.search(r"\bdocker\s+run\b", line)]
+          if len(docker_runs) != 1:
+              raise SystemExit(
+                  f"Expected exactly 1 'docker run' line in {shim}, found {len(docker_runs)}; "
+                  "refusing to run scenarios.yml without --network none."
+              )
+          marker = "exec docker run --rm -i \\\n"
+          exact_marker = "exec docker run --rm -i \\"
+          count = text.count(marker)
+          if count != 1 or code_lines.count(exact_marker) != 1:
+              raise SystemExit(
+                  f"Expected exactly 1 {marker!r} line in {shim}, found {count}; "
+                  "refusing to run scenarios.yml without --network none."
+              )
+          net_flags = [
+              line.strip()
+              for line in code_lines
+              if re.search(r"(?:^|\s)--net(?:work)?(?:\s|=|$)", line)
+          ]
+          if net_flags:
+              if net_flags != ["--network none \\"] or f"{marker}  --network none \\\n" not in text:
+                  raise SystemExit(
+                      f"Expected only '--network none \\' immediately after docker run "
+                      f"in {shim}, found {net_flags!r}."
+                  )
+              if stat.S_IMODE(shim.lstat().st_mode) != 0o755:
+                  shim.chmod(0o755)
+          else:
+              updated = text.replace(marker, f"{marker}  --network none \\\n", 1)
+              fd, tmp_name = tempfile.mkstemp(dir=shim.parent, prefix=".livingproof.")
+              try:
+                  with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
+                      handle.write(updated)
+                  os.chmod(tmp_name, 0o755)
+                  os.replace(tmp_name, shim)
+              except BaseException:
+                  try:
+                      os.unlink(tmp_name)
+                  except FileNotFoundError:
+                      pass
+                  raise
+          PY
+          bash -n "$RUNNER_TEMP/image-bin/livingproof"
+          grep -q -- '^[[:space:]]*--network none \\$' "$RUNNER_TEMP/image-bin/livingproof"
       - name: Export packaged scenario config from the overlaid image
         shell: bash
         env:
@@ -127,7 +201,7 @@ jobs:
           set -euo pipefail
           out_dir="$RUNNER_TEMP/go1-config"
           mkdir -p "$out_dir"
-          docker run --rm --entrypoint python \
+          docker run --rm --network none --entrypoint python \
             --user "$(id -u):$(id -g)" \
             -v "$PWD:/work:ro" \
             -v "$out_dir:/out" \

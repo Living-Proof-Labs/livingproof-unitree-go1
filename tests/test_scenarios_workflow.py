@@ -424,6 +424,187 @@ def test_scenarios_workflow_uses_report_action():
             assert "livingproof report assemble" not in run
 
 
+def test_scenarios_workflow_runs_containers_offline(tmp_path: Path):
+    import os
+    import stat
+    import subprocess
+
+    doc = yaml.load(WORKFLOW.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+    verify_steps = doc["jobs"]["verify"]["steps"]
+    shim_idx = next(
+        i
+        for i, step in enumerate(verify_steps)
+        if step.get("name") == "Put the overlaid image command first on PATH"
+    )
+    offline_idx = next(
+        i
+        for i, step in enumerate(verify_steps)
+        if step.get("name") == "Disable network in the overlaid image command shim"
+    )
+    export_idx = next(
+        i
+        for i, step in enumerate(verify_steps)
+        if step.get("name") == "Export packaged scenario config from the overlaid image"
+    )
+    verify_idx = next(
+        i
+        for i, step in enumerate(verify_steps)
+        if step.get("name") == "Run verify-action with the go1 robot"
+    )
+    assert shim_idx < offline_idx < export_idx < verify_idx
+    offline_step = verify_steps[offline_idx]
+    assert "if" not in offline_step
+    assert "continue-on-error" not in offline_step
+    export_run = verify_steps[export_idx]["run"]
+    assert export_run.count("docker run") == 1
+    assert "docker run --rm --network none --entrypoint python" in export_run
+    assert re.findall(r"--net(?:work)?(?:[=\s]+\S+)?", export_run) == ["--network none"]
+    verify_with = verify_steps[verify_idx].get("with", {})
+    assert not (
+        {"image", "verifier-version", "packages", "artifacts", "checksums"} & set(verify_with)
+    )
+
+    script = offline_step["run"]
+    env = {**os.environ, "RUNNER_TEMP": str(tmp_path)}
+    bin_dir = tmp_path / "image-bin"
+    shim = bin_dir / "livingproof"
+    upstream_shim = (
+        "#!/usr/bin/env bash\n"
+        "set -euo pipefail\n"
+        "exec docker run --rm -i \\\n"
+        '  --user "$(id -u):$(id -g)" \\\n'
+        '  "$IMAGE" "$@"\n'
+    )
+
+    def run_patcher():
+        return subprocess.run(
+            ["bash", "-c", script],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    # Symlinked parent directory fails closed without touching its target.
+    real_dir = tmp_path / "real-bin"
+    real_dir.mkdir()
+    real_shim = real_dir / "livingproof"
+    real_shim.write_text(upstream_shim, encoding="utf-8")
+    real_shim.chmod(0o644)
+    bin_dir.symlink_to(real_dir)
+    proc_parent = run_patcher()
+    assert proc_parent.returncode != 0
+    assert "regular non-symlink directory" in proc_parent.stderr
+    assert real_shim.read_text(encoding="utf-8") == upstream_shim
+    assert stat.S_IMODE(real_shim.stat().st_mode) == 0o644
+    bin_dir.unlink()
+
+    bin_dir.mkdir()
+
+    # Missing shim fails closed.
+    proc_missing = run_patcher()
+    assert proc_missing.returncode != 0
+    assert "regular non-symlink file" in proc_missing.stderr
+
+    # Symlinked shim fails closed without touching its target.
+    target = tmp_path / "target"
+    target.write_text(upstream_shim, encoding="utf-8")
+    target.chmod(0o644)
+    shim.symlink_to(target)
+    proc_symlink = run_patcher()
+    assert proc_symlink.returncode != 0
+    assert "regular non-symlink file" in proc_symlink.stderr
+    assert target.read_text(encoding="utf-8") == upstream_shim
+    assert stat.S_IMODE(target.stat().st_mode) == 0o644
+    shim.unlink()
+
+    # Matching shim starting at 0o644 gets --network none injected once and becomes 0o755.
+    shim.write_text(upstream_shim, encoding="utf-8")
+    shim.chmod(0o644)
+    proc = run_patcher()
+    assert proc.returncode == 0, proc.stderr
+    patched = shim.read_text(encoding="utf-8")
+    assert patched.count("  --network none \\\n") == 1
+    assert stat.S_IMODE(shim.stat().st_mode) == 0o755
+
+    # Already-patched shim passes idempotently and enforces 0o755.
+    shim.chmod(0o644)
+    proc_repeat = run_patcher()
+    assert proc_repeat.returncode == 0, proc_repeat.stderr
+    assert shim.read_text(encoding="utf-8") == patched
+    assert stat.S_IMODE(shim.stat().st_mode) == 0o755
+
+    # Comments mentioning --network do not block patching.
+    shim.write_text(
+        upstream_shim.replace("set -euo pipefail\n", "set -euo pipefail\n# note: --network none\n"),
+        encoding="utf-8",
+    )
+    proc_comment = run_patcher()
+    assert proc_comment.returncode == 0, proc_comment.stderr
+    assert shim.read_text(encoding="utf-8").count("  --network none \\\n") == 1
+
+    # CRLF inputs fail closed uniformly whether unpatched or already patched.
+    for crlf_shim in (upstream_shim, patched):
+        shim.write_bytes(crlf_shim.replace("\n", "\r\n").encode("utf-8"))
+        proc_crlf = run_patcher()
+        assert proc_crlf.returncode != 0
+        assert "Unexpected CR line ending" in proc_crlf.stderr
+
+    # Drifted shim without the expected docker run marker fails closed.
+    shim.write_text('#!/usr/bin/env bash\nexec docker run --rm "$IMAGE" "$@"\n', encoding="utf-8")
+    proc_drift = run_patcher()
+    assert proc_drift.returncode != 0
+    assert "Expected exactly 1 'exec docker run --rm -i" in proc_drift.stderr
+
+    # Prefixed or indented marker fails closed.
+    shim.write_text(
+        upstream_shim.replace("exec docker run", "  exec docker run"),
+        encoding="utf-8",
+    )
+    proc_prefix = run_patcher()
+    assert proc_prefix.returncode != 0
+    assert "Expected exactly 1 'exec docker run --rm -i" in proc_prefix.stderr
+
+    # Commented duplicate marker exercises the marker count != 1 check.
+    shim.write_text(
+        upstream_shim.replace(
+            "set -euo pipefail\n", "set -euo pipefail\n# exec docker run --rm -i \\\n"
+        ),
+        encoding="utf-8",
+    )
+    proc_comment_marker = run_patcher()
+    assert proc_comment_marker.returncode != 0
+    assert "Expected exactly 1 'exec docker run --rm -i" in proc_comment_marker.stderr
+
+    # Second docker run call (or duplicate marker) fails closed.
+    shim.write_text(upstream_shim + 'docker run --rm "$IMAGE" extra\n', encoding="utf-8")
+    proc_second = run_patcher()
+    assert proc_second.returncode != 0
+    assert "Expected exactly 1 'docker run' line" in proc_second.stderr
+
+    shim.write_text(upstream_shim + upstream_shim.split("\n", 2)[2], encoding="utf-8")
+    proc_dup = run_patcher()
+    assert proc_dup.returncode != 0
+    assert "Expected exactly 1 'docker run' line" in proc_dup.stderr
+
+    # Conflicting, aliased, or misplaced network flags fail closed.
+    for bad_shim in (
+        upstream_shim.replace("  --user", "  --network bridge \\\n  --user"),
+        upstream_shim.replace("  --user", "  --network=none \\\n  --user"),
+        upstream_shim.replace("  --user", "  --network \\\n  none \\\n  --user"),
+        upstream_shim.replace("  --user", "  --net=host \\\n  --user"),
+        upstream_shim.replace("  --user", "  --network none \\\n  --network host \\\n  --user"),
+        upstream_shim.replace("  --user", "   --network none \\\n  --user"),
+        upstream_shim.replace("  --user", "  --network none\n  --user"),
+        upstream_shim.replace('  "$IMAGE"', '  --network none \\\n  "$IMAGE"'),
+        upstream_shim + "  --network none \\\n",
+    ):
+        shim.write_text(bad_shim, encoding="utf-8")
+        proc_bad = run_patcher()
+        assert proc_bad.returncode != 0
+        assert "immediately after docker run" in proc_bad.stderr
+
+
 def test_renovate_tracks_scenarios_runtime_image():
     renovate = json.loads((ROOT / "renovate.json").read_text(encoding="utf-8"))
     wf_text = WORKFLOW.read_text(encoding="utf-8")
