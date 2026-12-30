@@ -458,6 +458,7 @@ def test_scenarios_workflow_runs_containers_offline(tmp_path: Path):
     export_run = verify_steps[export_idx]["run"]
     assert export_run.count("docker run") == 1
     assert "docker run --rm --network none --entrypoint python" in export_run
+    assert re.findall(r"--net(?:work)?(?:[=\s]+\S+)?", export_run) == ["--network none"]
     verify_with = verify_steps[verify_idx].get("with", {})
     assert not (
         {"image", "verifier-version", "packages", "artifacts", "checksums"} & set(verify_with)
@@ -466,7 +467,6 @@ def test_scenarios_workflow_runs_containers_offline(tmp_path: Path):
     script = offline_step["run"]
     env = {**os.environ, "RUNNER_TEMP": str(tmp_path)}
     bin_dir = tmp_path / "image-bin"
-    bin_dir.mkdir()
     shim = bin_dir / "livingproof"
     upstream_shim = (
         "#!/usr/bin/env bash\n"
@@ -485,6 +485,22 @@ def test_scenarios_workflow_runs_containers_offline(tmp_path: Path):
             check=False,
         )
 
+    # Symlinked parent directory fails closed without touching its target.
+    real_dir = tmp_path / "real-bin"
+    real_dir.mkdir()
+    real_shim = real_dir / "livingproof"
+    real_shim.write_text(upstream_shim, encoding="utf-8")
+    real_shim.chmod(0o644)
+    bin_dir.symlink_to(real_dir)
+    proc_parent = run_patcher()
+    assert proc_parent.returncode != 0
+    assert "regular non-symlink directory" in proc_parent.stderr
+    assert real_shim.read_text(encoding="utf-8") == upstream_shim
+    assert stat.S_IMODE(real_shim.stat().st_mode) == 0o644
+    bin_dir.unlink()
+
+    bin_dir.mkdir()
+
     # Missing shim fails closed.
     proc_missing = run_patcher()
     assert proc_missing.returncode != 0
@@ -502,19 +518,21 @@ def test_scenarios_workflow_runs_containers_offline(tmp_path: Path):
     assert stat.S_IMODE(target.stat().st_mode) == 0o644
     shim.unlink()
 
-    # Matching shim gets --network none injected once and stays executable.
+    # Matching shim starting at 0o644 gets --network none injected once and becomes 0o755.
     shim.write_text(upstream_shim, encoding="utf-8")
-    shim.chmod(0o755)
+    shim.chmod(0o644)
     proc = run_patcher()
     assert proc.returncode == 0, proc.stderr
     patched = shim.read_text(encoding="utf-8")
     assert patched.count("  --network none \\\n") == 1
     assert stat.S_IMODE(shim.stat().st_mode) == 0o755
 
-    # Already-patched shim passes idempotently without duplicating the flag.
+    # Already-patched shim passes idempotently and enforces 0o755.
+    shim.chmod(0o644)
     proc_repeat = run_patcher()
     assert proc_repeat.returncode == 0, proc_repeat.stderr
     assert shim.read_text(encoding="utf-8") == patched
+    assert stat.S_IMODE(shim.stat().st_mode) == 0o755
 
     # Comments mentioning --network do not block patching.
     shim.write_text(
@@ -524,6 +542,13 @@ def test_scenarios_workflow_runs_containers_offline(tmp_path: Path):
     proc_comment = run_patcher()
     assert proc_comment.returncode == 0, proc_comment.stderr
     assert shim.read_text(encoding="utf-8").count("  --network none \\\n") == 1
+
+    # CRLF inputs fail closed uniformly whether unpatched or already patched.
+    for crlf_shim in (upstream_shim, patched):
+        shim.write_bytes(crlf_shim.replace("\n", "\r\n").encode("utf-8"))
+        proc_crlf = run_patcher()
+        assert proc_crlf.returncode != 0
+        assert "Unexpected CR line ending" in proc_crlf.stderr
 
     # Drifted shim without the expected docker run marker fails closed.
     shim.write_text('#!/usr/bin/env bash\nexec docker run --rm "$IMAGE" "$@"\n', encoding="utf-8")
@@ -540,6 +565,17 @@ def test_scenarios_workflow_runs_containers_offline(tmp_path: Path):
     assert proc_prefix.returncode != 0
     assert "Expected exactly 1 'exec docker run --rm -i" in proc_prefix.stderr
 
+    # Commented duplicate marker exercises the marker count != 1 check.
+    shim.write_text(
+        upstream_shim.replace(
+            "set -euo pipefail\n", "set -euo pipefail\n# exec docker run --rm -i \\\n"
+        ),
+        encoding="utf-8",
+    )
+    proc_comment_marker = run_patcher()
+    assert proc_comment_marker.returncode != 0
+    assert "Expected exactly 1 'exec docker run --rm -i" in proc_comment_marker.stderr
+
     # Second docker run call (or duplicate marker) fails closed.
     shim.write_text(upstream_shim + 'docker run --rm "$IMAGE" extra\n', encoding="utf-8")
     proc_second = run_patcher()
@@ -554,8 +590,13 @@ def test_scenarios_workflow_runs_containers_offline(tmp_path: Path):
     # Conflicting, aliased, or misplaced network flags fail closed.
     for bad_shim in (
         upstream_shim.replace("  --user", "  --network bridge \\\n  --user"),
+        upstream_shim.replace("  --user", "  --network=none \\\n  --user"),
+        upstream_shim.replace("  --user", "  --network \\\n  none \\\n  --user"),
         upstream_shim.replace("  --user", "  --net=host \\\n  --user"),
         upstream_shim.replace("  --user", "  --network none \\\n  --network host \\\n  --user"),
+        upstream_shim.replace("  --user", "   --network none \\\n  --user"),
+        upstream_shim.replace("  --user", "  --network none\n  --user"),
+        upstream_shim.replace('  "$IMAGE"', '  --network none \\\n  "$IMAGE"'),
         upstream_shim + "  --network none \\\n",
     ):
         shim.write_text(bad_shim, encoding="utf-8")
