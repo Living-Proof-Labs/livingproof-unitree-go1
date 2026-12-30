@@ -189,26 +189,23 @@ jobs:
         with:
           pattern: livingproof-results-${{ github.run_id }}-${{ github.run_attempt }}-*
           path: ${{ runner.temp }}/go1-results-raw
-      # report-action currently delegates to results-github-actions, which filters
-      # workflow_dispatch runs to the default branch (see
-      # livingproof-results-github-actions#66). Assemble directly from this
-      # dispatch's recorded results using the pinned livingproof image so
-      # PR-branch dispatches publish real reports.
-      - name: Merge results and assemble static report
+      # Assemble this dispatch's merged results through report-action v1.11.1
+      # (results-dir + rebuild-index) using the pinned livingproof runtime image
+      # rather than shelling out to livingproof results/report directly.
+      - name: Merge recorded results
         shell: bash
         run: |
           set -euo pipefail
           raw="$RUNNER_TEMP/go1-results-raw"
           merged="$RUNNER_TEMP/go1-results-merged"
-          report="$RUNNER_TEMP/scenario-report"
           python tools/scenario_preview.py merge-results --raw-dir "$raw" --merged-dir "$merged"
-          mkdir -p "$report"
-          docker run --rm --entrypoint bash \
-            --user "$(id -u):$(id -g)" \
-            -e HOME=/tmp \
-            -v "$RUNNER_TEMP:$RUNNER_TEMP" \
-            "$RUNTIME_IMAGE" \
-            -c 'set -euo pipefail; livingproof results index rebuild --store "$1"; livingproof report assemble --results-dir "$1" --output "$2"' _ "$merged" "$report"
+      - name: Assemble static report from recorded results
+        uses: Living-Proof-Labs/report-action@6d6fa9e91196ab461478bd907c1e0307e38fc2c3 # v1.11.1
+        with:
+          results-dir: ${{ runner.temp }}/go1-results-merged
+          rebuild-index: 'true'
+          output: ${{ runner.temp }}/scenario-report
+          image: ${{ env.RUNTIME_IMAGE }}
       - name: Assemble non-colliding scenario report overlay
         shell: bash
         env:

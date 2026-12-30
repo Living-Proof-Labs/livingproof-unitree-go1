@@ -380,6 +380,41 @@ def test_scenarios_workflow_is_manual_non_blocking_and_pinned():
     assert "${{ env.RUNTIME_IMAGE }}" in text
 
 
+def test_scenarios_workflow_uses_report_action():
+    text = WORKFLOW.read_text(encoding="utf-8")
+    doc = yaml.load(text, Loader=yaml.BaseLoader)
+    steps = doc["jobs"]["report"]["steps"]
+    names = [s.get("name") for s in steps]
+    merge_idx = names.index("Merge recorded results")
+    report_idx = names.index("Assemble static report from recorded results")
+    overlay_idx = names.index("Assemble non-colliding scenario report overlay")
+    assert merge_idx < report_idx < overlay_idx
+
+    merge_step = steps[merge_idx]
+    assert "tools/scenario_preview.py merge-results" in merge_step["run"]
+    assert "docker run" not in merge_step["run"]
+
+    report_step = steps[report_idx]
+    assert "run" not in report_step
+    assert (
+        report_step["uses"]
+        == "Living-Proof-Labs/report-action@6d6fa9e91196ab461478bd907c1e0307e38fc2c3"
+    )
+    assert re.search(rf"uses: {re.escape(report_step['uses'])} # v1\.11\.1$", text, re.MULTILINE)
+    assert report_step["with"] == {
+        "results-dir": "${{ runner.temp }}/go1-results-merged",
+        "rebuild-index": "true",
+        "output": "${{ runner.temp }}/scenario-report",
+        "image": "${{ env.RUNTIME_IMAGE }}",
+    }
+
+    for job in doc["jobs"].values():
+        for step in job.get("steps", []):
+            run = step.get("run", "")
+            assert "livingproof results index rebuild" not in run
+            assert "livingproof report assemble" not in run
+
+
 def test_renovate_tracks_scenarios_runtime_image():
     renovate = json.loads((ROOT / "renovate.json").read_text(encoding="utf-8"))
     wf_text = WORKFLOW.read_text(encoding="utf-8")
