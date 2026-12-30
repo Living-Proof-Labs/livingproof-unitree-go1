@@ -383,7 +383,9 @@ def test_scenarios_workflow_is_manual_non_blocking_and_pinned():
 def test_scenarios_workflow_uses_report_action():
     text = WORKFLOW.read_text(encoding="utf-8")
     doc = yaml.load(text, Loader=yaml.BaseLoader)
-    steps = doc["jobs"]["report"]["steps"]
+    report_job = doc["jobs"]["report"]
+    assert report_job["permissions"] == {"contents": "read", "actions": "read"}
+    steps = report_job["steps"]
     names = [s.get("name") for s in steps]
     merge_idx = names.index("Merge recorded results")
     report_idx = names.index("Assemble static report from recorded results")
@@ -391,16 +393,23 @@ def test_scenarios_workflow_uses_report_action():
     assert merge_idx < report_idx < overlay_idx
 
     merge_step = steps[merge_idx]
+    assert "if" not in merge_step
+    assert "continue-on-error" not in merge_step
     assert "tools/scenario_preview.py merge-results" in merge_step["run"]
     assert "docker run" not in merge_step["run"]
 
     report_step = steps[report_idx]
     assert "run" not in report_step
-    assert (
-        report_step["uses"]
-        == "Living-Proof-Labs/report-action@6d6fa9e91196ab461478bd907c1e0307e38fc2c3"
+    assert "if" not in report_step
+    assert "continue-on-error" not in report_step
+    # Match any 40-hex SHA and semver tag comment so Renovate bumps keep passing.
+    assert re.fullmatch(
+        r"Living-Proof-Labs/report-action@[0-9a-f]{40}",
+        report_step["uses"],
     )
-    assert re.search(rf"uses: {re.escape(report_step['uses'])} # v1\.11\.1$", text, re.MULTILINE)
+    assert re.search(
+        rf"uses: {re.escape(report_step['uses'])} # v\d+\.\d+\.\d+$", text, re.MULTILINE
+    )
     assert report_step["with"] == {
         "results-dir": "${{ runner.temp }}/go1-results-merged",
         "rebuild-index": "true",
