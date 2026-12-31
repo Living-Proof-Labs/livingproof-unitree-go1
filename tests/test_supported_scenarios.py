@@ -54,7 +54,8 @@ def test_manifest_declares_walk_hallway_and_walk_corner():
             )
     groups = json.loads((ROOT / "pins.json").read_text())["groups"]
     if "specs" in groups or any(
-        group.get("repository") == "Living-Proof-Labs/robot-capability-specs"
+        "living-proof-labs/robot-capability-specs"
+        in str(group.get("repository", "")).strip().lower().removesuffix("/").removesuffix(".git")
         for group in groups.values()
     ):
         problems.append(

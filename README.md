@@ -13,7 +13,7 @@ Living Proof Labs does not train or tune controllers. A robot is validated only 
 
 | File | Purpose |
 |---|---|
-| `robot.json` | Robot profile (robot-capability-specs v2.3.0): quadruped, width 0.282 m and length 0.679 m measured from the mesh vertices, one configuration, MuJoCo |
+| `robot.json` | Robot profile (robot-capability-specs v2.0.2): quadruped, width 0.282 m and length 0.679 m measured from the mesh vertices, one configuration, MuJoCo |
 | `manifest.json` | Robot manifest (`livingproof-robot-manifest/0.1`, robot-capability-specs format). It cites the profile, the configuration and every pinned upstream model/policy asset, and lists the scenario ids this package declares. Its `adapter` field names `lpl_go1.robot:make_robot`. The package does not register a `[tool.livingproof]` adapter |
 | `configurations/playground.json` | MuJoCo Playground `go1_policy.onnx`, on Playground's own Go1 MJCF and `<position>` actuators (kp 35, joint damping 0.5) |
 | `pins.json` | Upstream model and policy files by repository, commit and sha256. Nothing is vendored in Git; assets are fetched and verified at build time and bundled into the wheel and sdist. Robot contract schemas come from `livingproof-scenario-parameters`, not from raw GitHub URLs. No world and no scenario file |
