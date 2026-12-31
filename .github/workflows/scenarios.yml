@@ -274,7 +274,7 @@ jobs:
           merged="$RUNNER_TEMP/go1-results-merged"
           python tools/scenario_preview.py merge-results --raw-dir "$raw" --merged-dir "$merged"
       - name: Assemble static report from recorded results
-        uses: Living-Proof-Labs/report-action@ada72b381a1933eac04a137e4b9a16392692a2c1 # v1.11.2
+        uses: Living-Proof-Labs/report-action@040f78f0da9bb312699c6318bfd450a44137a7c5 # v1.12.0
         with:
           results-dir: ${{ runner.temp }}/go1-results-merged
           rebuild-index: 'true'
