@@ -203,7 +203,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "jsonschema", specifier = ">=4.26.0" },
-    { name = "livingproof-scenario-parameters", specifier = ">=5.6.0" },
+    { name = "livingproof-scenario-parameters", specifier = ">=5.7.0" },
     { name = "mujoco", specifier = ">=3.17.0" },
     { name = "pytest", specifier = ">=9.0.3" },
     { name = "pyyaml", specifier = ">=6.0.3" },

@@ -25,11 +25,12 @@ dev = [
     "ruff>=0.14.2",
     # Tests compile the described MJCF. The provider does not import mujoco.
     "mujoco>=3.17.0",
-    # The manifest test validates the pinned robot-manifest schema.
+    # The manifest test validates the packaged robot-manifest schema.
     "jsonschema>=4.26.0",
-    # The verify-job and scenario tests resolve packaged scenarios from their catalog copy.
-    # 5.6.0 adds the Phase B stairs, ramp, and uneven-floor scenario definitions.
-    "livingproof-scenario-parameters>=5.6.0",
+    # The verify-job, scenario, and manifest tests resolve packaged scenarios and robot
+    # contract schemas from livingproof-scenario-parameters.
+    # 5.7.0 bundles robots/*.schema.json (from specs/robots/) alongside scenario definitions.
+    "livingproof-scenario-parameters>=5.7.0",
 ]
 
 [build-system]

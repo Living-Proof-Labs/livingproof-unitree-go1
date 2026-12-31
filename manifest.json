@@ -1,5 +1,5 @@
 {
-  "$comment": "Robot manifest (livingproof-robot-manifest/0.1). Profile and configuration digests are the unchanged bytes at source.commit (main b89bfa5caa5c14fd612868e8a1e19777a3e03a01). Assets follow pins.json in this revision; the specs group is robot-capability-specs v2.3.0 (57317e6).",
+  "$comment": "Robot manifest (livingproof-robot-manifest/0.1). Profile and configuration digests are the unchanged bytes at source.commit (main b89bfa5caa5c14fd612868e8a1e19777a3e03a01). Assets follow pins.json in this revision; robot contract schemas are validated from livingproof-scenario-parameters.",
   "format": "livingproof-robot-manifest/0.1",
   "robot": "unitree-go1",
   "source": {
@@ -151,46 +151,6 @@
       "path": "unitree_go1/assets/trunk.stl",
       "sha256": "051a57995dc6f892fc9bc53cd94e9a894f3dc209fd646e94d55d764150013970",
       "bytes": 5619284
-    },
-    {
-      "group": "specs",
-      "repository": "Living-Proof-Labs/robot-capability-specs",
-      "commit": "57317e617014a6df97bb7fba9d92a890af8d42e5",
-      "path": "specs/robots/robot-profile.schema.json",
-      "sha256": "90a02a6b9371cd81b6a5e07cdafeda02727f36c5e17ba9777a9a09807a5d5226",
-      "bytes": 3241
-    },
-    {
-      "group": "specs",
-      "repository": "Living-Proof-Labs/robot-capability-specs",
-      "commit": "57317e617014a6df97bb7fba9d92a890af8d42e5",
-      "path": "specs/robots/configuration-profile.schema.json",
-      "sha256": "3208a2ca0b852eb9e0654c5e56d95195f1f887428e70a06514f44f96aab81bf0",
-      "bytes": 2340
-    },
-    {
-      "group": "specs",
-      "repository": "Living-Proof-Labs/robot-capability-specs",
-      "commit": "57317e617014a6df97bb7fba9d92a890af8d42e5",
-      "path": "specs/robots/robot-manifest.schema.json",
-      "sha256": "563076811d78ce8f2326a4253e1e34093d66c6487c0d215903cae4887990d4c4",
-      "bytes": 5880
-    },
-    {
-      "group": "specs",
-      "repository": "Living-Proof-Labs/robot-capability-specs",
-      "commit": "57317e617014a6df97bb7fba9d92a890af8d42e5",
-      "path": "specs/robots/README.md",
-      "sha256": "261f18839c0d8b35daed027314716c24760d2819a9b87173bbcff81324e53077",
-      "bytes": 8984
-    },
-    {
-      "group": "specs",
-      "repository": "Living-Proof-Labs/robot-capability-specs",
-      "commit": "57317e617014a6df97bb7fba9d92a890af8d42e5",
-      "path": "LICENSES/CC-BY-4.0.txt",
-      "sha256": "d557539df68e771cc1eedcc91d13f70fca930e508d11eedcafa4b15db49e3744",
-      "bytes": 17023
     }
   ],
   "features": {},
