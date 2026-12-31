@@ -433,6 +433,15 @@ else:
             "https://docs.livingprooflabs.com/livingproof-unitree-go1/",
         )
         self.assertEqual(publish_step["with"]["upload-artifact"], "false")
+        for step_name in (
+            "Assemble release report viewer",
+            "Publish versioned release reports",
+            "Preserve published versioned reports",
+        ):
+            ra_step = step(step_name)
+            self.assertEqual(ra_step["uses"], f"{report_prefix}{pin}")
+            self.assertEqual(ra_step["with"]["reporter-version"], "5.23.0")
+            self.assertEqual(ra_step["with"]["results-version"], "4.11.3")
 
         deploy_names = [s.get("name") for s in DEPLOY["steps"]]
         self.assertLess(
@@ -452,6 +461,8 @@ else:
             s for s in preview_steps if s.get("name") == "Preserve published versioned reports"
         )
         self.assertEqual(preserve["uses"], f"{report_prefix}{pin}")
+        self.assertEqual(preserve["with"]["reporter-version"], "5.23.0")
+        self.assertEqual(preserve["with"]["results-version"], "4.11.3")
         self.assertEqual(preserve["with"]["preserve-previous"], "true")
         self.assertEqual(
             preserve["with"]["previous-site"],
