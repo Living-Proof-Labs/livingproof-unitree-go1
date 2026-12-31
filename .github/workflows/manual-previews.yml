@@ -37,7 +37,7 @@ jobs:
     steps:
       - name: Resolve latest released manual
         id: release
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/resolve-latest-release@856253386a6bb337bca892f25aa7b76d5c54e6a5 # v2.13.1
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/resolve-latest-release@804a7e16ac458d5003abd7231dd1b29f16463624 # v2.14.0
 
       - name: Check out latest release tag
         if: steps.release.outputs.has-release == 'true'
@@ -75,7 +75,7 @@ jobs:
 
       - name: Stage shared docs theme
         if: steps.release.outputs.has-release == 'true'
-        uses: Living-Proof-Labs/living-proof-labs.github.io@856253386a6bb337bca892f25aa7b76d5c54e6a5 # v2.13.1
+        uses: Living-Proof-Labs/living-proof-labs.github.io@804a7e16ac458d5003abd7231dd1b29f16463624 # v2.14.0
         with:
           destination: ${{ runner.temp }}/brand.css
 
@@ -93,7 +93,7 @@ jobs:
 
       - name: Preserve published versioned reports
         if: steps.release.outputs.has-release == 'true'
-        uses: Living-Proof-Labs/report-action@8bd5b5bf79a805428958d18b1650336489341a07 # v1.13.0
+        uses: Living-Proof-Labs/report-action@db4e37476ccc4b8ddfa0f73531909c0ff878831f # v1.13.3
         with:
           preserve-previous: 'true'
           previous-site: https://docs.livingprooflabs.com/livingproof-unitree-go1/
@@ -106,7 +106,7 @@ jobs:
       - name: Assemble open PR previews over latest release
         id: assemble
         if: steps.release.outputs.has-release == 'true'
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@856253386a6bb337bca892f25aa7b76d5c54e6a5 # v2.13.1
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@804a7e16ac458d5003abd7231dd1b29f16463624 # v2.14.0
         with:
           main-dir: artifacts/docs/html
           preview-workflow: docs.yml
@@ -120,6 +120,6 @@ jobs:
       - name: Deploy Pages
         id: deployment
         if: steps.assemble.outputs.published == 'true'
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@856253386a6bb337bca892f25aa7b76d5c54e6a5 # v2.13.1
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@804a7e16ac458d5003abd7231dd1b29f16463624 # v2.14.0
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
