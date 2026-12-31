@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 env:
-  RUNTIME_IMAGE: ghcr.io/living-proof-labs/livingproof:17.9.31@sha256:90a9205cf9ea87b10c3b130a1e66af0e8ca93791c2c07ca31d6cc7fe8e9aaf92
+  RUNTIME_IMAGE: ghcr.io/living-proof-labs/livingproof:17.9.35@sha256:bab052993cdb7fdafa3d00fa88267f283c1a9d08c75de465a69c17a6110b3786
 
 jobs:
   plan:
@@ -104,7 +104,7 @@ jobs:
           (cd "$RUNNER_TEMP/go1-wheel" && sha256sum *.whl > SHA256SUMS)
       - name: Overlay candidate Go1 wheel onto pinned Living Proof image
         id: image
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@f9f231176e0192ceae84a94660b71d45d432cbbb # v17.9.31
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@c289254fd78b330afdd9ccbf6e159eed20a91490 # v17.9.35
         with:
           step: prepare-image
           base-image: ${{ env.RUNTIME_IMAGE }}
@@ -114,7 +114,7 @@ jobs:
           post-install: python -m lpl_go1.prepare
           writable-dirs: /opt/livingproof-go1/.cache/go1-model
       - name: Put the overlaid image command first on PATH
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@f9f231176e0192ceae84a94660b71d45d432cbbb # v17.9.31
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@c289254fd78b330afdd9ccbf6e159eed20a91490 # v17.9.35
         with:
           step: setup-shim
           image: ${{ steps.image.outputs.image }}
