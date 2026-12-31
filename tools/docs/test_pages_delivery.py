@@ -136,8 +136,23 @@ class PagesDeliveryTests(unittest.TestCase):
             BUILD["outputs"]["pages-digest"], "${{ steps.pages-package.outputs.tar-sha256 }}"
         )
         self.assertEqual(
-            len([s for s in DEPLOY["steps"] if "download-artifact@" in s.get("uses", "")]), 4
+            len(
+                [
+                    s
+                    for s in DEPLOY["steps"]
+                    if "download-artifact@" in s.get("uses", "")
+                    and s.get("name") != "Download tested Go1 verification results"
+                ]
+            ),
+            4,
         )
+        results_download = step("Download tested Go1 verification results")
+        self.assertIn("download-artifact@", results_download["uses"])
+        self.assertEqual(
+            results_download["with"]["name"],
+            "go1-verify-results-${{ inputs.test_run_id }}-${{ inputs.test_run_attempt }}",
+        )
+        self.assertEqual(results_download["with"]["run-id"], "${{ inputs.test_run_id }}")
         for route, selector, value in [
             ("id", "artifact-ids", "${{ needs.build.outputs.pages-id }}"),
             ("name", "name", upload["with"]["name"]),
