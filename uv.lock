@@ -165,11 +165,11 @@ wheels = [
 
 [[package]]
 name = "livingproof-scenario-parameters"
-version = "5.6.13"
+version = "5.7.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/1e/db/2500fcb96e8007eec02eafd8cc7fbad5dc4b8d6b1b81afff9ba9d91a71e4/livingproof_scenario_parameters-5.6.13.tar.gz", hash = "sha256:6716374887e481eea985517fd641d43fc3a8f424ae3e44720314911743a3d7af", size = 56156, upload-time = "2026-12-30T02:15:21.033Z" }
+sdist = { filename = "livingproof_scenario_parameters-5.7.0.tar.gz", hash = "sha256:c3b093595649cb4a6823c454ba6393e2185a07cbe7ed0654ff83c0ee5d8e1991", size = 60780 }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7a/70/481f404a951df40eb1316762e05555bc4cf6a9b4cb6f367fba7689dd7c3b/livingproof_scenario_parameters-5.6.13-py3-none-any.whl", hash = "sha256:69bb80cc6fed2a06f341d9e42bedf3c8fe96353577054a2fad1c685b09a26954", size = 142799, upload-time = "2026-12-30T02:15:19.828Z" },
+    { filename = "livingproof_scenario_parameters-5.7.0-py3-none-any.whl", hash = "sha256:3b1243ab800f1a1ef91aa911d8b659083c412d2bd9683a6da6cc0bfda85d2214", size = 150045 },
 ]
 
 [[package]]
@@ -203,7 +203,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "jsonschema", specifier = ">=4.26.0" },
-    { name = "livingproof-scenario-parameters", specifier = ">=5.6.0" },
+    { name = "livingproof-scenario-parameters", specifier = ">=5.7.0" },
     { name = "mujoco", specifier = ">=3.17.0" },
     { name = "pytest", specifier = ">=9.0.3" },
     { name = "pyyaml", specifier = ">=6.0.3" },

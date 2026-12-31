@@ -1,5 +1,5 @@
 {
-  "$comment": "Every upstream file by repository, commit and sha256. tools/fetch_assets.py downloads and verifies them at build/test time into .cache/; hatch_build.py bundles them into the sdist and wheel so lpl_go1.prepare works offline. Nothing is vendored in Git.",
+  "$comment": "Every upstream file by repository, commit and sha256. tools/fetch_assets.py downloads and verifies them at build/test time into .cache/; hatch_build.py bundles them into the sdist and wheel so lpl_go1.prepare works offline. Robot contract schemas come from livingproof-scenario-parameters instead of raw GitHub URLs. Nothing is vendored in Git.",
   "groups": {
     "playground": {
       "repository": "google-deepmind/mujoco_playground",
@@ -78,35 +78,6 @@
         "unitree_go1/assets/trunk.stl": {
           "sha256": "051a57995dc6f892fc9bc53cd94e9a894f3dc209fd646e94d55d764150013970",
           "bytes": 5619284
-        }
-      }
-    },
-    "specs": {
-      "repository": "Living-Proof-Labs/robot-capability-specs",
-      "tag": "v2.3.0",
-      "commit": "57317e617014a6df97bb7fba9d92a890af8d42e5",
-      "dest": ".cache/specs",
-      "note": "Robot, configuration and robot-manifest schemas at v2.3.0 (57317e6). This package does not pin a world or a scenario.",
-      "files": {
-        "specs/robots/robot-profile.schema.json": {
-          "sha256": "90a02a6b9371cd81b6a5e07cdafeda02727f36c5e17ba9777a9a09807a5d5226",
-          "bytes": 3241
-        },
-        "specs/robots/configuration-profile.schema.json": {
-          "sha256": "3208a2ca0b852eb9e0654c5e56d95195f1f887428e70a06514f44f96aab81bf0",
-          "bytes": 2340
-        },
-        "specs/robots/robot-manifest.schema.json": {
-          "sha256": "563076811d78ce8f2326a4253e1e34093d66c6487c0d215903cae4887990d4c4",
-          "bytes": 5880
-        },
-        "specs/robots/README.md": {
-          "sha256": "261f18839c0d8b35daed027314716c24760d2819a9b87173bbcff81324e53077",
-          "bytes": 8984
-        },
-        "LICENSES/CC-BY-4.0.txt": {
-          "sha256": "d557539df68e771cc1eedcc91d13f70fca930e508d11eedcafa4b15db49e3744",
-          "bytes": 17023
         }
       }
     }
