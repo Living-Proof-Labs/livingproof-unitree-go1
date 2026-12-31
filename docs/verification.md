@@ -60,9 +60,16 @@ publication complete.
 
 Each release publishes the tested Go1 verification run at
 [Reports by version](https://docs.livingprooflabs.com/livingproof-unitree-go1/reports/),
-with immutable per-version links at `/reports/<version>/index.html#run=<uuid>`
-alongside the rolling scenario overlay at `/scenarios/`. Earlier versions are
-carried forward from the live site using the default retention limit of 10
-versions and the 950 MB site size guard. Pull request preview deployments
-preserve the published versioned reports directory and do not alter release
-report links.
+with stable per-version links (while retained) at
+`/livingproof-unitree-go1/reports/<version>/index.html#run=<uuid>` alongside the
+rolling scenario overlay at `/livingproof-unitree-go1/scenarios/`. Earlier
+versions are carried forward from the live site using the default retention
+limit of 10 versions and the 950 MB site size guard. Pull request preview
+deployments, default-branch scenario overlay refreshes, and manual replays
+without a `Test` run ID/attempt preserve the published versioned reports
+directory without altering release report links.
+
+First versioned release report:
+[v4.7.0](https://docs.livingprooflabs.com/livingproof-unitree-go1/reports/4.7.0/index.html)
+(published by [Release run 52976098738](https://github.com/Living-Proof-Labs/livingproof-unitree-go1/actions/runs/52976098738)
+from [Test run 52975789037](https://github.com/Living-Proof-Labs/livingproof-unitree-go1/actions/runs/52975789037)).
