@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 env:
-  RUNTIME_IMAGE: ghcr.io/living-proof-labs/livingproof:17.9.31@sha256:90a9205cf9ea87b10c3b130a1e66af0e8ca93791c2c07ca31d6cc7fe8e9aaf92
+  RUNTIME_IMAGE: ghcr.io/living-proof-labs/livingproof:17.9.35@sha256:bab052993cdb7fdafa3d00fa88267f283c1a9d08c75de465a69c17a6110b3786
 
 jobs:
   plan:
@@ -104,7 +104,7 @@ jobs:
           (cd "$RUNNER_TEMP/go1-wheel" && sha256sum *.whl > SHA256SUMS)
       - name: Overlay candidate Go1 wheel onto pinned Living Proof image
         id: image
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@f9f231176e0192ceae84a94660b71d45d432cbbb # v17.9.31
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@c289254fd78b330afdd9ccbf6e159eed20a91490 # v17.9.35
         with:
           step: prepare-image
           base-image: ${{ env.RUNTIME_IMAGE }}
@@ -114,7 +114,7 @@ jobs:
           post-install: python -m lpl_go1.prepare
           writable-dirs: /opt/livingproof-go1/.cache/go1-model
       - name: Put the overlaid image command first on PATH
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@f9f231176e0192ceae84a94660b71d45d432cbbb # v17.9.31
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@c289254fd78b330afdd9ccbf6e159eed20a91490 # v17.9.35
         with:
           step: setup-shim
           image: ${{ steps.image.outputs.image }}
@@ -212,7 +212,7 @@ jobs:
             --output-dir /out
       - name: Run verify-action with the go1 robot
         id: verify
-        uses: Living-Proof-Labs/verify-action@71b0e4a24060ef405b2f87d6c7dac1fcf597c34d # v2.0.26
+        uses: Living-Proof-Labs/verify-action@2e389f2416c01ba602dc2adc6989a6c348dcb6a8 # v2.0.27
         with:
           config: ${{ runner.temp }}/go1-config/${{ matrix.scenario }}.json
           evaluators: verifier/evaluator.json verifier/scenario-evaluator.json
@@ -274,7 +274,7 @@ jobs:
           merged="$RUNNER_TEMP/go1-results-merged"
           python tools/scenario_preview.py merge-results --raw-dir "$raw" --merged-dir "$merged"
       - name: Assemble static report from recorded results
-        uses: Living-Proof-Labs/report-action@6d6fa9e91196ab461478bd907c1e0307e38fc2c3 # v1.11.1
+        uses: Living-Proof-Labs/report-action@ada72b381a1933eac04a137e4b9a16392692a2c1 # v1.11.2
         with:
           results-dir: ${{ runner.temp }}/go1-results-merged
           rebuild-index: 'true'

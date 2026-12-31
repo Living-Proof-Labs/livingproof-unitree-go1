@@ -135,7 +135,7 @@ wheels = [
 
 [[package]]
 name = "livingproof-health"
-version = "1.8.8"
+version = "1.8.10"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
@@ -144,32 +144,32 @@ dependencies = [
     { name = "mcap" },
     { name = "zstandard" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/6e/59/45160328458066b69822d5d143820aaad53fd7064707b8060d1089862416/livingproof_health-1.8.8.tar.gz", hash = "sha256:3ac56c8b2d98638e5e844d41dd79af369e347573d2b23eb8dacfb5da9f6ee145", size = 620884, upload-time = "2026-12-30T14:19:39.765Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/42/f4/01ecfdf46f6c67418168cc83bbc0f89dbce19408c885dbc449b1e828ea38/livingproof_health-1.8.10.tar.gz", hash = "sha256:03c8c055a6d1ead00856e92ead058fa46fedeab2ff0a1242ea43943a1755c157", size = 620954, upload-time = "2026-12-31T04:38:19.896Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/2d/25/0a6e0dfb018544a184ccef00fcc45c44176d39c402ca90528fa312b98aa8/livingproof_health-1.8.8-py3-none-any.whl", hash = "sha256:119080af7c8248c3af403c0a888716599eac16621e905e3ffd08790df81a7f6e", size = 34045, upload-time = "2026-12-30T14:19:38.451Z" },
+    { url = "https://files.pythonhosted.org/packages/25/e1/7bd8cd98719db41499ed0ea50f4753b5a6915df90db1c828cc4efe382059/livingproof_health-1.8.10-py3-none-any.whl", hash = "sha256:62bca8950f16a396a7e6fa291117733295a138085c9051adf8d1cdd1c6a6348e", size = 34062, upload-time = "2026-12-31T04:38:18.863Z" },
 ]
 
 [[package]]
 name = "livingproof-robot"
-version = "4.1.13"
+version = "4.1.16"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
     { name = "jsonschema" },
     { name = "referencing" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/af/91/8c0131526d5213b17b1284522b8fc91ac3d4e5efce11458b1f84eebaefba/livingproof_robot-4.1.13.tar.gz", hash = "sha256:2483da56f6db5d602f45e5f9ee8521821a9516652359c653759934715456fb16", size = 91945, upload-time = "2026-12-30T13:49:29.356Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/5b/de/2b45589a537e02fcc58470ce33bfc2c5b420d4ccde7dd7666104f984beb8/livingproof_robot-4.1.16.tar.gz", hash = "sha256:3f0f696da039b26c3257513a7907873432c41a062ba38703ff96d6dabb4ca164", size = 92044, upload-time = "2026-12-31T04:34:42.091Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8a/9b/7ef440494f8852bd686e984faf60bded6a73a80a61f7b638aa127d4cafcd/livingproof_robot-4.1.13-py3-none-any.whl", hash = "sha256:361dd9ca10cc8bb1f86e9c4271c427acd3e5d7d655dbf9f0dc816faf25342685", size = 24207, upload-time = "2026-12-30T13:49:28.236Z" },
+    { url = "https://files.pythonhosted.org/packages/21/bb/2b779c7cf2ef4501e522ea0a48dd5d56d76e1429958d40723443eb61152c/livingproof_robot-4.1.16-py3-none-any.whl", hash = "sha256:4fa52b2fb74445fe72283c974f111803570b0cb06cbf9bb95c5e472da37c416c", size = 24206, upload-time = "2026-12-31T04:34:40.819Z" },
 ]
 
 [[package]]
 name = "livingproof-scenario-parameters"
 version = "5.7.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/source/l/livingproof-scenario-parameters/livingproof_scenario_parameters-5.7.0.tar.gz", hash = "sha256:c3b093595649cb4a6823c454ba6393e2185a07cbe7ed0654ff83c0ee5d8e1991", size = 60780 }
+sdist = { url = "https://files.pythonhosted.org/packages/fd/0f/051bf30f88e614840e97423e9ffa30a594bc23eb64242080d0dd844efd8f/livingproof_scenario_parameters-5.7.0.tar.gz", hash = "sha256:c3b093595649cb4a6823c454ba6393e2185a07cbe7ed0654ff83c0ee5d8e1991", size = 60780, upload-time = "2026-12-31T06:22:42.26Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/py3/l/livingproof-scenario-parameters/livingproof_scenario_parameters-5.7.0-py3-none-any.whl", hash = "sha256:3b1243ab800f1a1ef91aa911d8b659083c412d2bd9683a6da6cc0bfda85d2214", size = 150045 },
+    { url = "https://files.pythonhosted.org/packages/9c/95/229c0c3a35e4cb036ae21bdbeef52f8f7ad532e258870ce6e29bf90e0a23/livingproof_scenario_parameters-5.7.0-py3-none-any.whl", hash = "sha256:3b1243ab800f1a1ef91aa911d8b659083c412d2bd9683a6da6cc0bfda85d2214", size = 150045, upload-time = "2026-12-31T06:22:40.963Z" },
 ]
 
 [[package]]
