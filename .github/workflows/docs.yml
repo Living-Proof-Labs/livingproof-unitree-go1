@@ -11,6 +11,14 @@ on:
       release_version:
         required: true
         type: string
+      test_run_id:
+        required: false
+        type: string
+        default: ''
+      test_run_attempt:
+        required: false
+        type: string
+        default: ''
   workflow_dispatch:
     inputs:
       release_tag:
@@ -184,6 +192,47 @@ jobs:
           mkdir -p "${{ runner.temp }}/release-manual"
           tar -xf "${{ steps.pages-id-first.outcome == 'success' && steps.pages-id-first.outputs.download-path || steps.pages-id-retry.outputs.download-path }}/github-pages-${{ github.run_attempt }}/artifact.tar" -C "${{ runner.temp }}/release-manual"
           test -f "${{ runner.temp }}/release-manual/index.html"
+      - name: Download tested Go1 verification results
+        if: inputs.test_run_id != '' && inputs.test_run_attempt != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: go1-verify-results-${{ inputs.test_run_id }}-${{ inputs.test_run_attempt }}
+          run-id: ${{ inputs.test_run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/go1-verify-results
+      - name: Assemble release report viewer
+        if: inputs.test_run_id != '' && inputs.test_run_attempt != ''
+        uses: Living-Proof-Labs/report-action@8bd5b5bf79a805428958d18b1650336489341a07 # v1.13.0
+        with:
+          results-dir: ${{ runner.temp }}/go1-verify-results
+          output: ${{ runner.temp }}/go1-release-viewer
+          upload-artifact: 'false'
+          image: ghcr.io/living-proof-labs/livingproof:17.9.36@sha256:4f11954dba220fd7c687505776359d7bf507995265c1e865d1965ee2182c21a8
+          reporter-version: '5.23.0'
+          results-version: '4.11.3'
+      - name: Publish versioned release reports
+        if: inputs.test_run_id != '' && inputs.test_run_attempt != ''
+        uses: Living-Proof-Labs/report-action@8bd5b5bf79a805428958d18b1650336489341a07 # v1.13.0
+        with:
+          viewer-dir: ${{ runner.temp }}/go1-release-viewer
+          report-version: ${{ inputs.release_version }}
+          previous-site: https://docs.livingprooflabs.com/livingproof-unitree-go1/
+          output: ${{ runner.temp }}/release-manual/reports
+          upload-artifact: 'false'
+          image: ghcr.io/living-proof-labs/livingproof:17.9.36@sha256:4f11954dba220fd7c687505776359d7bf507995265c1e865d1965ee2182c21a8
+          reporter-version: '5.23.0'
+          results-version: '4.11.3'
+      - name: Preserve published versioned reports
+        if: inputs.test_run_id == '' || inputs.test_run_attempt == ''
+        uses: Living-Proof-Labs/report-action@8bd5b5bf79a805428958d18b1650336489341a07 # v1.13.0
+        with:
+          preserve-previous: 'true'
+          previous-site: https://docs.livingprooflabs.com/livingproof-unitree-go1/
+          output: ${{ runner.temp }}/release-manual/reports
+          upload-artifact: 'false'
+          image: ghcr.io/living-proof-labs/livingproof:17.9.36@sha256:4f11954dba220fd7c687505776359d7bf507995265c1e865d1965ee2182c21a8
+          reporter-version: '5.23.0'
+          results-version: '4.11.3'
       - name: Assemble open PR previews
         id: assemble
         uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@856253386a6bb337bca892f25aa7b76d5c54e6a5 # v2.13.1

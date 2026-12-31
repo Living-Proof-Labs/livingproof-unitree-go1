@@ -136,8 +136,23 @@ class PagesDeliveryTests(unittest.TestCase):
             BUILD["outputs"]["pages-digest"], "${{ steps.pages-package.outputs.tar-sha256 }}"
         )
         self.assertEqual(
-            len([s for s in DEPLOY["steps"] if "download-artifact@" in s.get("uses", "")]), 4
+            len(
+                [
+                    s
+                    for s in DEPLOY["steps"]
+                    if "download-artifact@" in s.get("uses", "")
+                    and s.get("name") != "Download tested Go1 verification results"
+                ]
+            ),
+            4,
         )
+        results_download = step("Download tested Go1 verification results")
+        self.assertIn("download-artifact@", results_download["uses"])
+        self.assertEqual(
+            results_download["with"]["name"],
+            "go1-verify-results-${{ inputs.test_run_id }}-${{ inputs.test_run_attempt }}",
+        )
+        self.assertEqual(results_download["with"]["run-id"], "${{ inputs.test_run_id }}")
         for route, selector, value in [
             ("id", "artifact-ids", "${{ needs.build.outputs.pages-id }}"),
             ("name", "name", upload["with"]["name"]),
@@ -401,6 +416,78 @@ else:
         self.assertEqual(
             deploy["with"].get("artifact_name"),
             "github-pages-${{ github.run_attempt }}",
+        )
+
+    def test_versioned_reports_publish_and_preserve_previous(self):
+        report_prefix = "Living-Proof-Labs/report-action@"
+        publish_step = step("Publish versioned release reports")
+        self.assertTrue(publish_step["uses"].startswith(report_prefix))
+        pin = publish_step["uses"].removeprefix(report_prefix)
+        self.assertRegex(pin, r"\A[0-9a-f]{40}\Z")
+        self.assertEqual(
+            publish_step["with"]["output"], "${{ runner.temp }}/release-manual/reports"
+        )
+        self.assertEqual(publish_step["with"]["report-version"], "${{ inputs.release_version }}")
+        self.assertEqual(
+            publish_step["with"]["previous-site"],
+            "https://docs.livingprooflabs.com/livingproof-unitree-go1/",
+        )
+        self.assertEqual(publish_step["with"]["upload-artifact"], "false")
+        for step_name in (
+            "Assemble release report viewer",
+            "Publish versioned release reports",
+            "Preserve published versioned reports",
+        ):
+            ra_step = step(step_name)
+            self.assertEqual(ra_step["uses"], f"{report_prefix}{pin}")
+            self.assertEqual(ra_step["with"]["reporter-version"], "5.23.0")
+            self.assertEqual(ra_step["with"]["results-version"], "4.11.3")
+
+        deploy_names = [s.get("name") for s in DEPLOY["steps"]]
+        self.assertLess(
+            deploy_names.index("Publish versioned release reports"),
+            deploy_names.index("Assemble open PR previews"),
+        )
+        self.assertLess(
+            deploy_names.index("Preserve published versioned reports"),
+            deploy_names.index("Assemble open PR previews"),
+        )
+
+        previews = yaml.load(
+            (ROOT / ".github/workflows/manual-previews.yml").read_text(), Loader=yaml.BaseLoader
+        )
+        preview_steps = previews["jobs"]["publish-previews"]["steps"]
+        preserve = next(
+            s for s in preview_steps if s.get("name") == "Preserve published versioned reports"
+        )
+        self.assertEqual(preserve["uses"], f"{report_prefix}{pin}")
+        self.assertEqual(preserve["with"]["reporter-version"], "5.23.0")
+        self.assertEqual(preserve["with"]["results-version"], "4.11.3")
+        self.assertEqual(preserve["with"]["preserve-previous"], "true")
+        self.assertEqual(
+            preserve["with"]["previous-site"],
+            "https://docs.livingprooflabs.com/livingproof-unitree-go1/",
+        )
+        self.assertEqual(
+            preserve["with"]["output"], "${{ github.workspace }}/artifacts/docs/html/reports"
+        )
+        self.assertEqual(preserve["with"]["upload-artifact"], "false")
+        preview_names = [s.get("name") for s in preview_steps]
+        self.assertLess(
+            preview_names.index("Preserve published versioned reports"),
+            preview_names.index("Assemble open PR previews over latest release"),
+        )
+
+        release = yaml.load(
+            (ROOT / ".github/workflows/release.yml").read_text(), Loader=yaml.BaseLoader
+        )["jobs"]
+        self.assertEqual(
+            release["deploy-manual"]["with"]["test_run_id"],
+            "${{ github.event.workflow_run.id }}",
+        )
+        self.assertEqual(
+            release["deploy-manual"]["with"]["test_run_attempt"],
+            "${{ github.event.workflow_run.run_attempt }}",
         )
 
 

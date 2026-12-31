@@ -277,7 +277,9 @@ def _assert_release_job_boundaries(text: str) -> None:
     uses: ./.github/workflows/docs.yml
     with:
       release_tag: ${{ needs.release.outputs.git-tag }}
-      release_version: ${{ needs.release.outputs.version }}""".strip()
+      release_version: ${{ needs.release.outputs.version }}
+      test_run_id: ${{ github.event.workflow_run.id }}
+      test_run_attempt: ${{ github.event.workflow_run.run_attempt }}""".strip()
     )
     # A new Test run must never cancel a release that is already tagging.
     assert _top_section(code, "concurrency") is None

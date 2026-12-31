@@ -91,6 +91,18 @@ jobs:
           .cache/docs-venv/bin/python tools/docs/build.py
           python tools/docs/release_identity.py verify artifacts/docs/html
 
+      - name: Preserve published versioned reports
+        if: steps.release.outputs.has-release == 'true'
+        uses: Living-Proof-Labs/report-action@8bd5b5bf79a805428958d18b1650336489341a07 # v1.13.0
+        with:
+          preserve-previous: 'true'
+          previous-site: https://docs.livingprooflabs.com/livingproof-unitree-go1/
+          output: ${{ github.workspace }}/artifacts/docs/html/reports
+          upload-artifact: 'false'
+          image: ghcr.io/living-proof-labs/livingproof:17.9.36@sha256:4f11954dba220fd7c687505776359d7bf507995265c1e865d1965ee2182c21a8
+          reporter-version: '5.23.0'
+          results-version: '4.11.3'
+
       - name: Assemble open PR previews over latest release
         id: assemble
         if: steps.release.outputs.has-release == 'true'
