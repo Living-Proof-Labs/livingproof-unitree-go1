@@ -212,7 +212,7 @@ jobs:
             --output-dir /out
       - name: Run verify-action with the go1 robot
         id: verify
-        uses: Living-Proof-Labs/verify-action@b4c650de20f615e566fa9422fb3e15a0e525d59a # v2.0.29
+        uses: Living-Proof-Labs/verify-action@9196d3bd144ab2426f3a1ba5f81e7aca8a0fe059 # v2.0.31
         with:
           config: ${{ runner.temp }}/go1-config/${{ matrix.scenario }}.json
           evaluators: verifier/evaluator.json verifier/scenario-evaluator.json
@@ -274,7 +274,7 @@ jobs:
           merged="$RUNNER_TEMP/go1-results-merged"
           python tools/scenario_preview.py merge-results --raw-dir "$raw" --merged-dir "$merged"
       - name: Assemble static report from recorded results
-        uses: Living-Proof-Labs/report-action@cbcce6008aefadd93dd467b5d13ced9c967aaf75 # v1.14.0
+        uses: Living-Proof-Labs/report-action@95620509aea7f6e220a75287da3a70a3fce2a075 # v1.14.1
         with:
           results-dir: ${{ runner.temp }}/go1-results-merged
           rebuild-index: 'true'
