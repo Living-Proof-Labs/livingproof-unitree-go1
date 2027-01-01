@@ -334,3 +334,46 @@ def test_the_trial_names_a_scenario_that_resolves_against_its_world_and_profiles
     assert trial["duration_s"] == resolved["limits"]["time_limit"]
     speed = evaluate({"parameter": "command_speed"}, spec, resolved["inputs"])
     assert trial["command"] == {"velocity_command": [speed, 0, 0]}
+
+
+def test_renovate_tracks_versioned_report_images():
+    """Renovate must extract report-action image pins in docs.yml and manual-previews.yml."""
+    renovate = json.loads((ROOT / "renovate.json").read_text(encoding="utf-8"))
+    targets = {
+        ".github/workflows/docs.yml": 3,
+        ".github/workflows/manual-previews.yml": 1,
+    }
+    for rel_path, expected_count in targets.items():
+        text = (ROOT / rel_path).read_text(encoding="utf-8")
+        assert "reporter-version:" not in text
+        assert "results-version:" not in text
+        workflow = yaml.safe_load(text)
+        expected_refs = [
+            step["with"]["image"]
+            for job in workflow["jobs"].values()
+            for step in job.get("steps", [])
+            if str(step.get("uses", "")).startswith("Living-Proof-Labs/report-action@")
+        ]
+        assert len(expected_refs) == expected_count
+        matched = []
+        for manager in renovate.get("customManagers", []):
+            file_patterns = [
+                re.compile(p.strip("/")) for p in manager.get("managerFilePatterns", [])
+            ]
+            if not any(p.fullmatch(rel_path) for p in file_patterns):
+                continue
+            for pattern in manager.get("matchStrings", []):
+                py_pattern = pattern.replace("(?<", "(?P<")
+                for m in re.finditer(py_pattern, text):
+                    matched.append((manager, m.groupdict()))
+        assert len(matched) == expected_count
+        for (manager, groups), ref in zip(matched, expected_refs, strict=True):
+            assert manager["depNameTemplate"] == "ghcr.io/living-proof-labs/livingproof"
+            assert manager["datasourceTemplate"] == "docker"
+            assert manager["versioningTemplate"] == "semver"
+            expected_version, expected_digest = ref.split(":", 1)[1].split("@", 1)
+            assert groups["currentValue"] == expected_version
+            assert groups["currentDigest"] == expected_digest
+            dev_text = text.replace(f"{expected_version}@", f"{expected_version}-development@")
+            py_pattern = manager["matchStrings"][0].replace("(?<", "(?P<")
+            assert not re.search(py_pattern, dev_text)

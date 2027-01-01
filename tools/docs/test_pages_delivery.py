@@ -433,6 +433,9 @@ else:
             "https://docs.livingprooflabs.com/livingproof-unitree-go1/",
         )
         self.assertEqual(publish_step["with"]["upload-artifact"], "false")
+        image_pattern = (
+            r"\Aghcr\.io/living-proof-labs/livingproof:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}\Z"
+        )
         for step_name in (
             "Assemble release report viewer",
             "Publish versioned release reports",
@@ -440,8 +443,9 @@ else:
         ):
             ra_step = step(step_name)
             self.assertEqual(ra_step["uses"], f"{report_prefix}{pin}")
-            self.assertEqual(ra_step["with"]["reporter-version"], "5.23.0")
-            self.assertEqual(ra_step["with"]["results-version"], "4.11.3")
+            self.assertRegex(ra_step["with"]["image"], image_pattern)
+            self.assertNotIn("reporter-version", ra_step["with"])
+            self.assertNotIn("results-version", ra_step["with"])
 
         deploy_names = [s.get("name") for s in DEPLOY["steps"]]
         self.assertLess(
@@ -461,8 +465,9 @@ else:
             s for s in preview_steps if s.get("name") == "Preserve published versioned reports"
         )
         self.assertEqual(preserve["uses"], f"{report_prefix}{pin}")
-        self.assertEqual(preserve["with"]["reporter-version"], "5.23.0")
-        self.assertEqual(preserve["with"]["results-version"], "4.11.3")
+        self.assertRegex(preserve["with"]["image"], image_pattern)
+        self.assertNotIn("reporter-version", preserve["with"])
+        self.assertNotIn("results-version", preserve["with"])
         self.assertEqual(preserve["with"]["preserve-previous"], "true")
         self.assertEqual(
             preserve["with"]["previous-site"],
