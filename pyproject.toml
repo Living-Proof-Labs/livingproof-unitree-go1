@@ -30,7 +30,7 @@ dev = [
     # The verify-job, scenario, and manifest tests resolve packaged scenarios and robot
     # contract schemas from livingproof-scenario-parameters.
     # 5.7.0 bundles robots/*.schema.json (from specs/robots/) alongside scenario definitions.
-    "livingproof-scenario-parameters>=5.7.0",
+    "livingproof-scenario-parameters>=6.0.0",
 ]
 
 [build-system]

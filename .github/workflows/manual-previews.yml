@@ -99,7 +99,7 @@ jobs:
           previous-site: https://docs.livingprooflabs.com/livingproof-unitree-go1/
           output: ${{ github.workspace }}/artifacts/docs/html/reports
           upload-artifact: 'false'
-          image: ghcr.io/living-proof-labs/livingproof:17.9.39@sha256:b121121f1bec7bff111e8ca6fe28f76e4da9f4f77b2090c8d7a12212b8200de3
+          image: ghcr.io/living-proof-labs/livingproof:18.0.0@sha256:2947d1c528e2e3a85d7869a7b5a975caff8a4eb3cf183431c99b06581bf9f8e4
 
       - name: Assemble open PR previews over latest release
         id: assemble
