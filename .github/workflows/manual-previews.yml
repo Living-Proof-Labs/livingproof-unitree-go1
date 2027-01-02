@@ -93,7 +93,7 @@ jobs:
 
       - name: Preserve published versioned reports
         if: steps.release.outputs.has-release == 'true'
-        uses: Living-Proof-Labs/report-action@95620509aea7f6e220a75287da3a70a3fce2a075 # v1.14.1
+        uses: Living-Proof-Labs/report-action@ca017bc496544bfc6497ccb9eec06d45c83068ff # v1.14.3
         with:
           preserve-previous: 'true'
           previous-site: https://docs.livingprooflabs.com/livingproof-unitree-go1/
