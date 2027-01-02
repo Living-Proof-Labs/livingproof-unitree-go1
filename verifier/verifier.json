@@ -2,11 +2,11 @@
   "format": "livingproof-verifier-config/2.0.0",
   "trial": {
     "name": "unitree-go1-playground-mujoco-hallway",
-    "scenario": "walk-hallway@0.2.0",
+    "scenario": "walk-hallway@0.3.0",
     "world": {
-      "document": "catalog/worlds/worlds/hallway-open/0.2.0/world.json",
+      "document": "catalog/worlds/worlds/hallway-open/0.9.0/world.json",
       "id": "hallway-open",
-      "version": "0.2.0"
+      "version": "0.9.0"
     },
     "specs_root": "catalog/specs",
     "worlds_root": "catalog/worlds",

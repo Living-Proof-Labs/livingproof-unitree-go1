@@ -1,8 +1,8 @@
 {
-  "$comment": "Machine-readable acceptance for walk-hallway 0.2.0 on hallway-open 0.2.0 (specs #40; boundaries added in 0.2.0, acceptance unchanged). The README Acceptance table states the same rules; the catalog tests keep them equal and reproduce the values capability-verifier v1.18.1 grades against (parameter-cases.json).",
+  "$comment": "Machine-readable acceptance for walk-hallway 0.3.0 on hallway-open 0.9.0 (supported finish-line under world contract 0.6.0, livingproof-worlds v2.7.0; acceptance unchanged from 0.2.0). The README Acceptance table states the same rules; the catalog tests keep them equal and reproduce the values capability-verifier v1.18.1 grades against (parameter-cases.json).",
   "format": "livingproof-scenario-parameters/0.1",
-  "scenario": {"id": "walk-hallway", "revision": "0.2.0"},
-  "world": {"id": "hallway-open", "content_version": "0.2.0"},
+  "scenario": {"id": "walk-hallway", "revision": "0.3.0"},
+  "world": {"id": "hallway-open", "content_version": "0.9.0"},
   "places": {
     "start": "spawn-entrance",
     "exit": "exit",

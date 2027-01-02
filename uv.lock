@@ -165,11 +165,11 @@ wheels = [
 
 [[package]]
 name = "livingproof-scenario-parameters"
-version = "5.7.6"
+version = "6.0.1"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/55/0d/fe9cb49a3f21b842cd3c093039f942c0ea1cc5c177c1c74f3c9a0645c80d/livingproof_scenario_parameters-5.7.6.tar.gz", hash = "sha256:5eb9f3ce7dbb15f9fc7352cabbbd5df6f6d035665ee834bdb3a5414cc6caad8f", size = 60751, upload-time = "2027-01-01T13:46:09.297Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d3/b3/090933bb8eb8fc24ca476330eb416ef1e8f7122970296038c24d65aa8e30/livingproof_scenario_parameters-6.0.1.tar.gz", hash = "sha256:687c3e533d7d30bdbc8423023c0533a51f11f01614ccb0970202d7c732b6e911", size = 61272, upload-time = "2027-01-02T03:32:08.973Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8e/18/bc342baa656c67ac6e88a8352921b29cd3c2f2bedd4ab1d5de30f02fd3d9/livingproof_scenario_parameters-5.7.6-py3-none-any.whl", hash = "sha256:fdb9b2e7e57374cd5888f31da4ad4168daeb4bbe9abb5ee9e8775adf6109c3bb", size = 150048, upload-time = "2027-01-01T13:46:07.985Z" },
+    { url = "https://files.pythonhosted.org/packages/a1/31/9f74373dc113770399a22b48551ba57a6bf13fa59b041ccad0e4d3af1ecf/livingproof_scenario_parameters-6.0.1-py3-none-any.whl", hash = "sha256:75e479a707ddb363532df9f2ee995bdf986f3f1e9cc42808811a5b45a19d7011", size = 150605, upload-time = "2027-01-02T03:32:07.731Z" },
 ]
 
 [[package]]
@@ -203,7 +203,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "jsonschema", specifier = ">=4.26.0" },
-    { name = "livingproof-scenario-parameters", specifier = ">=5.7.0" },
+    { name = "livingproof-scenario-parameters", specifier = ">=6.0.0" },
     { name = "mujoco", specifier = ">=3.17.0" },
     { name = "pytest", specifier = ">=9.0.3" },
     { name = "pyyaml", specifier = ">=6.0.3" },

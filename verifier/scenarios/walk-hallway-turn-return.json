@@ -3,10 +3,10 @@
   "trial": {
     "name": "go1-mujoco-walk-hallway-turn-return",
     "configuration": "playground",
-    "scenario": "walk-hallway-turn-return@0.1.0",
+    "scenario": "walk-hallway-turn-return@0.2.0",
     "world": {
       "id": "hallway-open",
-      "version": "0.2.0"
+      "version": "0.9.0"
     },
     "duration_s": 54
   }
